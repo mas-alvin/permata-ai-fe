@@ -19,7 +19,7 @@ export default function IotCodePanel({
 
   const highlightedLines = useMemo(() => {
     const grammar = Prism.languages.cpp || Prism.languages.c || Prism.languages.clike;
-    return lines.map((line) => (grammar ? Prism.highlight(line || ' ', grammar, 'cpp') : line));
+    return lines.map((line) => (grammar ? Prism.highlight(line || '', grammar, 'cpp') : line));
   }, [lines]);
 
   const handleCopy = async () => {
@@ -65,17 +65,39 @@ export default function IotCodePanel({
 
     const lineNum = code.slice(0, start).split('\n').length;
     const lineText = lines[lineNum - 1] || code;
-    onCodeContextMenu?.(e, { snippet: lineText.trim() || code.slice(0, 200), lineRange: `${lineNum}` });
+    onCodeContextMenu?.(e, {
+      snippet: lineText.trim() || code.slice(0, 200),
+      lineRange: `${lineNum}`,
+    });
   };
 
   return (
-    <div className="flex flex-col h-full rounded bg-[#14151a] border border-[#32343d] overflow-hidden">
+    <div className="flex flex-col h-full rounded bg-white dark:bg-[#14151a] border border-slate-200 dark:border-[#32343d] overflow-hidden">
+      {/* Light/Dark VS Code token rules scoped to .iot-code-viewer */}
+      <style>{`
+        .iot-code-viewer code { background: transparent !important; padding: 0 !important; margin: 0 !important; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+        .iot-code-viewer .token.comment, .iot-code-viewer .token.prolog { color: #008000; }
+        .iot-code-viewer .token.keyword, .iot-code-viewer .token.boolean { color: #0000ff; }
+        .iot-code-viewer .token.string, .iot-code-viewer .token.char { color: #a31515; }
+        .iot-code-viewer .token.function { color: #795e26; }
+        .iot-code-viewer .token.number { color: #098658; }
+        .iot-code-viewer .token.operator, .iot-code-viewer .token.punctuation { color: #383a42; }
+        .dark .iot-code-viewer .token.comment, .dark .iot-code-viewer .token.prolog { color: #6a9955; }
+        .dark .iot-code-viewer .token.keyword, .dark .iot-code-viewer .token.boolean { color: #569cd6; }
+        .dark .iot-code-viewer .token.string, .dark .iot-code-viewer .token.char { color: #ce9178; }
+        .dark .iot-code-viewer .token.function { color: #dcdcaa; }
+        .dark .iot-code-viewer .token.number { color: #b5cea8; }
+        .dark .iot-code-viewer .token.operator, .dark .iot-code-viewer .token.punctuation { color: #d4d4d4; }
+      `}</style>
+
       {/* Toolbar */}
-      <div className="px-3 py-1.5 bg-[#1b1c22] border-b border-[#32343d] flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3 py-1.5 bg-slate-50 dark:bg-[#1b1c22] border-b border-slate-200 dark:border-[#32343d] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <Code2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="text-xs font-semibold text-slate-200 truncate">sketch.ino</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-medium hidden sm:inline">
+          <Code2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+            sketch.ino
+          </span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium hidden sm:inline">
             Klik kanan kode → tanya AI
           </span>
         </div>
@@ -85,7 +107,7 @@ export default function IotCodePanel({
             <button
               type="button"
               onClick={onAskAiCode}
-              className="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/30 text-amber-300 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+              className="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
               title="Minta Permata AI bantu tulis atau jelaskan kode"
             >
               <Sparkles className="w-3 h-3" />
@@ -95,7 +117,7 @@ export default function IotCodePanel({
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="px-2 py-1 rounded bg-[#272932] hover:bg-[#343744] text-slate-200 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded bg-slate-200/80 dark:bg-[#272932] hover:bg-slate-300 dark:hover:bg-[#343744] text-slate-800 dark:text-slate-200 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
           >
             {editing ? <Eye className="w-3 h-3" /> : <Edit3 className="w-3 h-3" />}
             <span>{editing ? 'Sorotan' : 'Edit Kode'}</span>
@@ -103,26 +125,26 @@ export default function IotCodePanel({
           <button
             type="button"
             onClick={handleCopy}
-            className="px-2 py-1 rounded bg-[#272932] hover:bg-[#343744] text-slate-200 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded bg-slate-200/80 dark:bg-[#272932] hover:bg-slate-300 dark:hover:bg-[#343744] text-slate-800 dark:text-slate-200 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
           >
-            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+            {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
             <span>{copied ? 'Disalin' : 'Salin'}</span>
           </button>
         </div>
       </div>
 
-      {/* Body */}
+      {/* Body (Tight VS Code-style 20px rows) */}
       {editing ? (
         <textarea
           value={code}
           onChange={(e) => onChangeCode?.(e.target.value)}
           onContextMenu={handleRightClickTextarea}
           spellCheck={false}
-          className="flex-1 w-full bg-[#14151a] text-[#e2e8f0] font-mono text-[12px] leading-6 p-3 focus:outline-none resize-none custom-scrollbar"
+          className="flex-1 w-full bg-white dark:bg-[#14151a] text-slate-800 dark:text-[#e2e8f0] font-mono text-[12.5px] leading-[20px] p-3 focus:outline-none resize-none custom-scrollbar"
           placeholder="Tulis kode Arduino C++ di sini..."
         />
       ) : (
-        <div className="flex-1 overflow-auto font-mono text-[12px] leading-6 py-2 custom-scrollbar select-text">
+        <div className="iot-code-viewer flex-1 overflow-auto font-mono text-[12.5px] leading-[20px] py-2 bg-white dark:bg-[#14151a] custom-scrollbar select-text">
           {highlightedLines.map((html, idx) => {
             const lineNum = idx + 1;
             const isHighlighted = activeLine === lineNum;
@@ -130,16 +152,18 @@ export default function IotCodePanel({
               <div
                 key={lineNum}
                 onContextMenu={(e) => handleRightClickLine(e, lineNum, lines[idx])}
-                className={`flex px-3 transition-colors cursor-context-menu ${
-                  isHighlighted ? 'bg-amber-500/15' : 'hover:bg-white/[0.04]'
+                className={`flex items-baseline min-h-[20px] leading-[20px] px-2 transition-colors cursor-context-menu ${
+                  isHighlighted
+                    ? 'bg-amber-500/15'
+                    : 'hover:bg-slate-100/90 dark:hover:bg-white/[0.04]'
                 }`}
               >
-                <span className="w-8 shrink-0 text-right pr-3 text-slate-500 select-none">
+                <span className="w-8 shrink-0 text-right pr-3 text-[11px] text-slate-400 dark:text-slate-500 select-none">
                   {lineNum}
                 </span>
-                <pre
-                  className="language-cpp m-0 p-0 bg-transparent text-slate-200 whitespace-pre"
-                  dangerouslySetInnerHTML={{ __html: html }}
+                <code
+                  className="text-slate-800 dark:text-slate-200 whitespace-pre"
+                  dangerouslySetInnerHTML={{ __html: html || ' ' }}
                 />
               </div>
             );
