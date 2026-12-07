@@ -11,6 +11,7 @@ import SettingsPage from './pages/SettingsPage';
 import AdminPage from './pages/AdminPage';
 import ProfilePage from './pages/ProfilePage';
 import UsagePage from './pages/UsagePage';
+import IotLearningPage from './pages/IotLearningPage';
 import { ConfirmModalProvider } from './context/ConfirmModalProvider';
 import { useFaviconTheme } from './hooks/useFaviconTheme';
 import { useBootstrapAuth } from './hooks/useBootstrapAuth';
@@ -65,10 +66,10 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* Chat — boleh tanpa login (mode tamu). Login hanya dibutuhkan
-              untuk halaman akun di bawah. */}
+          {/* Chat & IoT Learning Studio — boleh tanpa login (mode tamu). */}
           <Route element={<ChatLayout />}>
             <Route path="/chat/:id" element={<ChatPage />} />
+            <Route path="/iot" element={<IotLearningPage />} />
           </Route>
 
           {/* Halaman akun — wajib login */}

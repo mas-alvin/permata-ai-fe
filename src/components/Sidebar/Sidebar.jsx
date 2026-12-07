@@ -15,7 +15,8 @@ import {
   Clock, 
   MoreHorizontal,
   MessageSquare,
-  FileDown
+  FileDown,
+  Cpu
 } from 'lucide-react';
 import SavedTopics from './SavedTopics';
 import RecentChats from './RecentChats';
@@ -34,6 +35,7 @@ export default function Sidebar({ isOpen, onToggle, onClose }) {
   const [isMoreFeaturesOpen, setIsMoreFeaturesOpen] = useState(false);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const isNewChat = location.pathname === '/chat/new' || location.pathname === '/chat' || location.pathname === '/';
+  const isIotPage = location.pathname === '/iot';
 
   const quickNavItems = [
     { 
@@ -234,6 +236,32 @@ export default function Sidebar({ isOpen, onToggle, onClose }) {
                     </button>
                   );
                 })}
+                {/* Belajar Arduino & IoT Studio */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/iot');
+                    if (window.innerWidth < 640) onClose();
+                  }}
+                  className={`w-full py-2 px-2.5 rounded-sm font-medium text-xs flex items-center justify-between transition-colors text-left group cursor-pointer ${
+                    isIotPage
+                      ? 'bg-slate-500/15 dark:bg-slate-500/20 text-slate-900 dark:text-white font-semibold'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-500/10 dark:hover:bg-slate-500/10 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Cpu className={`w-4 h-4 shrink-0 transition-colors ${
+                      isIotPage
+                        ? 'text-cyan-600 dark:text-cyan-400'
+                        : 'text-cyan-600/80 dark:text-cyan-400/80 group-hover:scale-110 transition-transform'
+                    }`} />
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">Belajar IoT</span>
+                  </div>
+                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 font-bold uppercase tracking-wider">
+                    Simulator
+                  </span>
+                </button>
+
                 {/* Generator Dokumen (PDF / Word) */}
                 <button 
                   type="button"
@@ -380,6 +408,25 @@ export default function Sidebar({ isOpen, onToggle, onClose }) {
                   </div>
                 );
               })}
+
+              {/* Belajar IoT Studio Button in Collapsed Rail */}
+              <div className="relative group/tip flex justify-center w-full">
+                <button
+                  type="button"
+                  onClick={() => navigate('/iot')}
+                  className={`w-10 h-10 rounded-sm flex items-center justify-center transition-all cursor-pointer group ${
+                    isIotPage
+                      ? 'bg-slate-500/15 dark:bg-slate-500/20 text-cyan-600 dark:text-cyan-400'
+                      : 'hover:bg-slate-500/10 dark:hover:bg-slate-500/10 text-cyan-600/80 dark:text-cyan-400/80 hover:text-cyan-500'
+                  }`}
+                  aria-label="Belajar Arduino & IoT Simulator"
+                >
+                  <Cpu className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                </button>
+                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-slate-900/90 dark:bg-[#1c1720] text-white text-[11px] font-medium rounded-sm shadow-xl pointer-events-none whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50">
+                  Belajar Arduino &amp; IoT Simulator
+                </div>
+              </div>
 
               {/* Generator Dokumen Button in Collapsed Rail */}
               <div className="relative group/tip flex justify-center w-full">
