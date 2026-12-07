@@ -13,6 +13,10 @@ import {
   BookOpen,
   Wifi,
   Sliders,
+  FileJson,
+  Plus,
+  X,
+  Volume2,
 } from 'lucide-react';
 import { IOT_TEMPLATES } from '../data/iotTemplates';
 import IotSimulatorCanvas from '../components/Iot/IotSimulatorCanvas';
@@ -26,6 +30,7 @@ function buildInitialSimState(template) {
     running: true,
     leds: {},
     buttonPressed: !!defaults.buttonPressed,
+    encoderValue: defaults.encoderValue ?? 12,
     autoBlink: defaults.autoBlink ?? true,
     distanceCm: defaults.distanceCm ?? 65,
     servoAngle: 0,
@@ -60,22 +65,32 @@ export default function IotLearningPage() {
   const [serialLogs, setSerialLogs] = useState([
     `[Boot] ${template.boardName} siap — ${template.title}`,
   ]);
-  const [activeTab, setActiveTab] = useState('code'); // 'code' | 'components' | 'guide'
+  const [activeTab, setActiveTab] = useState('code'); // 'code' | 'diagram' | 'components' | 'guide'
   const [selectedComponent, setSelectedComponent] = useState(template.components[0]);
   const [contextMenu, setContextMenu] = useState(null);
-  const [tutorOpen, setTutorOpen] = useState(true);
+  const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorContext, setTutorContext] = useState(null);
   const [pendingPrompt, setPendingPrompt] = useState(null);
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
 
   const simRef = useRef(simState);
   simRef.current = simState;
+
+  const buzzerPulseRef = useRef(null);
 
   const appendLog = (line) => {
     const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
     setSerialLogs((prev) => [...prev.slice(-39), `[${time}] ${line}`]);
   };
 
-  // Reset state when switching template
+  const triggerBuzzerPulse = (ms = 180) => {
+    if (buzzerPulseRef.current) clearTimeout(buzzerPulseRef.current);
+    setSimState((p) => ({ ...p, buzzerOn: true }));
+    buzzerPulseRef.current = setTimeout(() => {
+      setSimState((p) => ({ ...p, buzzerOn: false }));
+    }, ms);
+  };
+
   const handleSelectTemplate = (tpl) => {
     setActiveTemplateId(tpl.id);
     setCode(tpl.code);
@@ -83,6 +98,7 @@ export default function IotLearningPage() {
     setSelectedComponent(tpl.components[0]);
     setSerialLogs([`[Boot] ${tpl.boardName} dimuat — ${tpl.title}`]);
     setContextMenu(null);
+    setTemplatesModalOpen(false);
   };
 
   const handleResetSim = () => {
@@ -90,7 +106,7 @@ export default function IotLearningPage() {
     setSerialLogs([`[Reset] ${template.boardName} di-reset ulang.`]);
   };
 
-  // Simulation execution loop
+  // Simulation loop
   useEffect(() => {
     if (!simState.running) return undefined;
 
@@ -186,7 +202,6 @@ export default function IotLearningPage() {
           lcdLine2: line2,
         }));
       } else if (template.id === 'ldr-smart-streetlight') {
-        // Konversi lux (0..1000) ke ADC 0..1023 dan PWM 0..1
         const adc = Math.round((s.luxLevel / 1000) * 1023);
         const clamped = Math.max(100, Math.min(700, adc));
         const brightness = (700 - clamped) / 600;
@@ -217,8 +232,26 @@ export default function IotLearningPage() {
     };
   }, [template.id, simState.running]);
 
+  useEffect(() => {
+    return () => {
+      if (buzzerPulseRef.current) clearTimeout(buzzerPulseRef.current);
+    };
+  }, []);
+
   const handleToggleButton = () => {
-    if (template.id === 'led-button-control') {
+    if (template.id === 'wokwi-arcade-dino') {
+      setSimState((prev) => {
+        const nextVal = Math.min(9999, (prev.encoderValue ?? 0) + 1);
+        appendLog(`TOMBOL AKSI KY-040 SW DITEKAN! Skor -> ${nextVal}`);
+        return {
+          ...prev,
+          buttonPressed: true,
+          encoderValue: nextVal,
+        };
+      });
+      triggerBuzzerPulse(220);
+      setTimeout(() => setSimState((p) => ({ ...p, buttonPressed: false })), 450);
+    } else if (template.id === 'led-button-control') {
       setSimState((prev) => {
         const nextPressed = !prev.buttonPressed;
         const nextLed = nextPressed ? 1 : 0;
@@ -235,6 +268,18 @@ export default function IotLearningPage() {
       appendLog('Tombol Penyeberangan Ditekan!');
       setTimeout(() => setSimState((p) => ({ ...p, buttonPressed: false })), 400);
     }
+  };
+
+  const handleRotateEncoder = (delta) => {
+    setSimState((prev) => {
+      const next = Math.max(0, Math.min(9999, (prev.encoderValue ?? 0) + delta));
+      appendLog(`KY-040 Putar (${delta > 0 ? 'CW +1' : 'CCW -1'}) -> TM1637 Skor: ${next}`);
+      return {
+        ...prev,
+        encoderValue: next,
+      };
+    });
+    triggerBuzzerPulse(130);
   };
 
   const openComponentMenu = (e, comp) => {
@@ -266,70 +311,86 @@ export default function IotLearningPage() {
     setPendingPrompt(payload);
   };
 
+  const diagramLines = useMemo(
+    () => (template.diagramJson || '{}').split('\n'),
+    [template.diagramJson]
+  );
+
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#f8f6f3] dark:bg-[#100d13] text-slate-800 dark:text-slate-100">
-      {/* Top Bar */}
-      <header className="h-13 px-3 sm:px-5 border-b border-slate-200 dark:border-[#2a222c] bg-white/90 dark:bg-[#151118] flex items-center justify-between gap-3 shrink-0">
+    <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#1e1e1e] text-slate-100">
+      {/* Compact Studio Header */}
+      <header className="h-12 px-3 sm:px-4 border-b border-[#323236] bg-[#18181b] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="sm:hidden w-8 h-8 rounded-lg bg-slate-100 dark:bg-[#221c27] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="sm:hidden w-8 h-8 rounded-lg bg-[#27272a] flex items-center justify-center text-slate-200 cursor-pointer"
             title="Buka Sidebar"
           >
             <PanelLeft className="w-4 h-4" />
           </button>
 
-          <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Cpu className="w-4.5 h-4.5" />
+          <div className="w-7 h-7 rounded-lg bg-[#00878F]/25 border border-[#00979C]/50 text-[#38bdf8] flex items-center justify-center shrink-0">
+            <Cpu className="w-4 h-4" />
           </div>
+
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                Belajar Arduino & IoT Studio
+              <h1 className="text-xs sm:text-sm font-bold text-white truncate">
+                Permata IoT Simulator
               </h1>
-              <span className="hidden md:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">
+              <span className="hidden md:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded bg-[#00878F]/25 text-[#5eead4] border border-[#00878F]/40">
                 {template.boardName}
               </span>
+              <span className="hidden xl:inline-flex text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                {template.title}
+              </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
-              {template.subtitle}
-            </p>
           </div>
         </div>
 
-        {/* Simulation Controls */}
+        {/* Top Header Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            onClick={() => setTemplatesModalOpen(true)}
+            className="px-2.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Pilih Template Proyek IoT"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Proyek ({IOT_TEMPLATES.length})</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSimState((p) => ({ ...p, running: !p.running }))}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               simState.running
-                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                ? 'bg-[#22c55e] hover:bg-[#16a34a] text-white'
+                : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
             }`}
           >
             {simState.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{simState.running ? 'Jeda' : 'Jalankan'}</span>
+            <span className="hidden sm:inline">{simState.running ? 'Running' : 'Paused'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleResetSim}
-            className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-100 dark:bg-[#221c27] hover:bg-slate-200 dark:hover:bg-[#2e2635] text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+            className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#27272a] hover:bg-[#3f3f46] text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
             title="Reset Simulasi"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Reset</span>
+            <span className="hidden md:inline">Reset</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTutorOpen((v) => !v)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               tutorOpen
-                ? 'bg-[#40000b] text-white'
-                : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                ? 'bg-[#40000b] text-white border border-rose-400/30'
+                : 'bg-white text-slate-900 hover:bg-slate-200'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -338,152 +399,394 @@ export default function IotLearningPage() {
         </div>
       </header>
 
-      {/* Template Selector Strip */}
-      <div className="px-3 sm:px-5 py-2 border-b border-slate-200 dark:border-[#2a222c] bg-white/60 dark:bg-[#131016] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
-        {IOT_TEMPLATES.map((tpl) => {
-          const active = tpl.id === template.id;
-          return (
+      {/* Main Split Body: Left IDE Tabs | Right Wokwi Simulation | Optional Tutor AI Drawer */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        {/* LEFT PANE: Wokwi-Style Editor & Reference Tabs */}
+        <div className="lg:w-[46%] xl:w-[45%] flex flex-col min-h-[320px] lg:min-h-0 bg-[#1e1e1e] border-b lg:border-b-0 lg:border-r border-[#333338] overflow-hidden">
+          {/* Wokwi Top File Tabs Bar */}
+          <div className="bg-[#e6e6e6] dark:bg-[#252526] border-b border-[#333338] px-2 pt-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
             <button
-              key={tpl.id}
               type="button"
-              onClick={() => handleSelectTemplate(tpl)}
-              className={`px-3 py-1.5 rounded-xl text-left shrink-0 border transition-all cursor-pointer ${
-                active
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-900 dark:text-amber-300 shadow-2xs'
-                  : 'bg-white dark:bg-[#19151d] border-slate-200/80 dark:border-[#2a222c] text-slate-600 dark:text-slate-300 hover:border-amber-500/30'
+              onClick={() => setActiveTab('code')}
+              className={`px-3 py-1.5 rounded-t-md text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                activeTab === 'code'
+                  ? 'bg-[#1e1e1e] text-white border-t-2 border-t-[#00979C]'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-white'
               }`}
             >
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold whitespace-nowrap">{tpl.title}</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-500/10 uppercase font-bold">
-                  {tpl.level}
-                </span>
-              </div>
+              <Code2 className="w-3.5 h-3.5 text-sky-400" />
+              <span>sketch.ino</span>
             </button>
-          );
-        })}
-      </div>
 
-      {/* Main Split Body */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        {/* Left/Center: Simulator + Interactive Controls + Code/Components */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto p-3 sm:p-4 gap-3 custom-scrollbar">
-          {/* Simulator Canvas + Interactive Sensor Controls */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 shrink-0">
-            <div className="xl:col-span-8">
-              <IotSimulatorCanvas
-                template={template}
-                simState={simState}
-                selectedComponentId={selectedComponent?.id}
-                onSelectComponent={(c) => setSelectedComponent(c)}
-                onComponentContextMenu={openComponentMenu}
-                onToggleButton={handleToggleButton}
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('diagram')}
+              className={`px-3 py-1.5 rounded-t-md text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                activeTab === 'diagram'
+                  ? 'bg-[#1e1e1e] text-white border-t-2 border-t-[#00979C]'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-white'
+              }`}
+            >
+              <FileJson className="w-3.5 h-3.5 text-amber-400" />
+              <span>diagram.json</span>
+            </button>
 
-            {/* Interactive Controls & Serial Monitor */}
-            <div className="xl:col-span-4 flex flex-col gap-3">
-              {/* Interactive Input Controls */}
-              <div className="p-3.5 rounded-2xl bg-white dark:bg-[#17131c] border border-slate-200 dark:border-[#2a222c] space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
-                    <Sliders className="w-3.5 h-3.5 text-amber-500" />
-                    Kontrol Sensor & Input
+            <button
+              type="button"
+              onClick={() => setActiveTab('components')}
+              className={`px-3 py-1.5 rounded-t-md text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                activeTab === 'components'
+                  ? 'bg-[#1e1e1e] text-white border-t-2 border-t-[#00979C]'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Komponen & Fungsi ({template.components.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('guide')}
+              className={`px-3 py-1.5 rounded-t-md text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                activeTab === 'guide'
+                  ? 'bg-[#1e1e1e] text-white border-t-2 border-t-[#00979C]'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-white'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-purple-400" />
+              <span>Materi</span>
+            </button>
+          </div>
+
+          {/* Left Tab Body */}
+          <div className="flex-1 min-h-0 overflow-hidden bg-[#1e1e1e]">
+            {activeTab === 'code' && (
+              <div className="h-full p-2">
+                <IotCodePanel
+                  code={code}
+                  onChangeCode={setCode}
+                  onCodeContextMenu={openCodeMenu}
+                />
+              </div>
+            )}
+
+            {activeTab === 'diagram' && (
+              <div className="h-full overflow-auto p-3 font-mono text-[12px] leading-6 bg-[#1e1e1e] custom-scrollbar">
+                <div className="mb-2 flex items-center justify-between text-[11px] text-slate-400 border-b border-[#2e2e32] pb-2">
+                  <span>Spesifikasi koneksi pin Wokwi (`diagram.json`)</span>
+                  <span className="text-amber-400/90">Klik kanan baris untuk tanya AI</span>
+                </div>
+                {diagramLines.map((line, idx) => (
+                  <div
+                    key={idx}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      openCodeMenu(e, { snippet: line.trim() || template.diagramJson, lineRange: `${idx + 1} (diagram.json)` });
+                    }}
+                    className="flex hover:bg-white/5 px-1.5 rounded cursor-context-menu"
+                  >
+                    <span className="w-8 shrink-0 text-right pr-3 text-slate-500 select-none">
+                      {idx + 1}
+                    </span>
+                    <span className="text-[#9cdcfe] whitespace-pre-wrap break-all">{line}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'components' && (
+              <div className="h-full overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
+                <div className="px-3 py-2 rounded-xl bg-[#252529] border border-[#34343a] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-300">
+                    Daftar lengkap komponen pada <strong className="text-white">{template.title}</strong>
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {simState.running ? 'LIVE' : 'JEDA'}
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 shrink-0">
+                    Klik kanan → Tanya AI
                   </span>
                 </div>
 
-                {template.id === 'led-button-control' && (
-                  <div className="space-y-2.5 text-xs">
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span>Auto Blink (D13)</span>
-                      <input
-                        type="checkbox"
-                        checked={simState.autoBlink}
-                        onChange={(e) =>
-                          setSimState((p) => ({ ...p, autoBlink: e.target.checked }))
-                        }
-                        className="rounded text-amber-600"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleToggleButton}
-                      className="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs cursor-pointer"
+                {template.components.map((comp) => {
+                  const isSel = selectedComponent?.id === comp.id;
+                  return (
+                    <div
+                      key={comp.id}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setSelectedComponent(comp);
+                        openComponentMenu(e, comp);
+                      }}
+                      onClick={() => setSelectedComponent(comp)}
+                      className={`p-3 rounded-xl border transition-all cursor-context-menu ${
+                        isSel
+                          ? 'bg-[#262a33] border-[#38bdf8]/70 ring-1 ring-[#38bdf8]/30'
+                          : 'bg-[#232327] border-[#323238] hover:border-slate-500'
+                      }`}
                     >
-                      Tekan Push Button (D2)
-                    </button>
-                  </div>
-                )}
+                      <div className="flex items-start justify-between gap-2 mb-1.5">
+                        <div>
+                          <h4 className="text-xs font-bold text-white">{comp.name}</h4>
+                          <p className="text-[11px] text-[#5eead4] font-medium">
+                            {comp.partNumber} • {comp.role}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedComponent(comp);
+                            handleAskAiFromMenu({
+                              kind: 'component',
+                              component: comp,
+                              templateTitle: template.title,
+                              boardName: template.boardName,
+                              question: `Jelaskan apa nama komponen "${comp.name}", pinout, dan fungsinya pada proyek ${template.title}.`,
+                            });
+                          }}
+                          className="text-[10px] px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-semibold cursor-pointer shrink-0"
+                        >
+                          Tanya AI
+                        </button>
+                      </div>
 
-                {template.id === 'traffic-light' && (
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#221c29]">
-                      <span>Fase Aktif:</span>
-                      <span className="font-bold">
-                        {simState.trafficPhase} ({simState.trafficCountdown}s)
-                      </span>
+                      <p className="text-xs text-slate-300 leading-relaxed mb-2">
+                        {comp.functionSummary}
+                      </p>
+
+                      {comp.specs && (
+                        <p className="text-[11px] text-slate-400 mb-2">
+                          <span className="text-slate-500">Spesifikasi:</span> {comp.specs}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-2 border-t border-[#323238]">
+                        {(comp.pins || []).map((p, idx) => (
+                          <div key={idx} className="text-[11px] flex items-center gap-1.5">
+                            <span className="font-mono font-semibold text-sky-400">{p.pin}</span>
+                            <span className="text-slate-500">→</span>
+                            <span className="text-slate-300 truncate">{p.target}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeTab === 'guide' && (
+              <div className="h-full overflow-y-auto p-4 space-y-4 custom-scrollbar">
+                <div className="p-3.5 rounded-xl bg-[#232327] border border-[#323238] space-y-2">
+                  <h3 className="text-sm font-bold text-white">{template.title}</h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">{template.description}</p>
+                  <div className="pt-2 flex flex-wrap gap-3 text-[11px] text-slate-400">
+                    <span>
+                      Level: <strong className="text-amber-300">{template.level}</strong>
+                    </span>
+                    <span>
+                      Protokol: <strong className="text-cyan-300">{template.protocol}</strong>
+                    </span>
+                    <span>
+                      Estimasi: <strong className="text-emerald-300">{template.estimatedTime}</strong>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#232327] border border-[#323238]">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2">
+                    Tujuan Pembelajaran
+                  </h4>
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-300">
+                    {template.learningObjectives.map((obj, idx) => (
+                      <li key={idx}>{obj}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT PANE: Wokwi Simulation Canvas + Sensor Controls + Serial Monitor */}
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#242424] overflow-hidden">
+          {/* Wokwi Simulation Tab Strip & Template Quick Pills */}
+          <div className="bg-[#e6e6e6] dark:bg-[#252526] border-b border-[#333338] px-2 pt-1.5 flex items-center justify-between gap-2 shrink-0">
+            <div className="px-3.5 py-1.5 rounded-t-md bg-[#242424] text-white text-xs font-semibold border-t-2 border-t-[#22c55e] shrink-0">
+              Simulation
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              {IOT_TEMPLATES.map((tpl) => {
+                const active = tpl.id === template.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleSelectTemplate(tpl)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#00878F] text-white'
+                        : 'bg-[#1e1e1e] text-slate-300 hover:bg-[#323236]'
+                    }`}
+                  >
+                    {tpl.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Simulation Canvas Area */}
+          <div className="flex-1 min-h-[260px] flex items-center justify-center p-2 sm:p-3 overflow-auto custom-scrollbar">
+            <IotSimulatorCanvas
+              template={template}
+              simState={simState}
+              selectedComponentId={selectedComponent?.id}
+              onSelectComponent={(c) => setSelectedComponent(c)}
+              onComponentContextMenu={openComponentMenu}
+              onToggleButton={handleToggleButton}
+              onRotateEncoder={handleRotateEncoder}
+              onToggleRun={() => setSimState((p) => ({ ...p, running: !p.running }))}
+              onOpenTemplatesModal={() => setTemplatesModalOpen(true)}
+              onReset={handleResetSim}
+            />
+          </div>
+
+          {/* Bottom Strip: Interactive Controls + Serial Monitor */}
+          <div className="shrink-0 bg-[#1a1a1d] border-t border-[#323236] grid grid-cols-1 xl:grid-cols-12">
+            {/* Sensor & Component Interactive Controls */}
+            <div className="xl:col-span-5 p-3 border-b xl:border-b-0 xl:border-r border-[#323236] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold flex items-center gap-1.5 text-slate-100">
+                  <Sliders className="w-3.5 h-3.5 text-amber-400" />
+                  Kontrol Interaktif & Input
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold">
+                  {simState.running ? 'LIVE' : 'JEDA'}
+                </span>
+              </div>
+
+              {template.id === 'wokwi-arcade-dino' && (
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between bg-[#252529] px-2.5 py-1.5 rounded-lg">
+                    <span className="text-slate-300">Skor 7-Segment (TM1637):</span>
+                    <span className="font-mono font-bold text-red-400 text-sm">
+                      {String(simState.encoderValue ?? 12).padStart(4, '0')}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleRotateEncoder(-1)}
+                      className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2c34] hover:bg-[#3a3a44] text-slate-100 font-semibold cursor-pointer"
+                    >
+                      ↺ Putar Kiri (-1)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRotateEncoder(1)}
+                      className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2c34] hover:bg-[#3a3a44] text-slate-100 font-semibold cursor-pointer"
+                    >
+                      ↻ Putar Kanan (+1)
+                    </button>
                     <button
                       type="button"
                       onClick={handleToggleButton}
-                      className="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs cursor-pointer"
+                      className="py-1.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1 cursor-pointer"
                     >
-                      Minta Penyeberangan (D2)
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>SW</span>
                     </button>
                   </div>
-                )}
+                </div>
+              )}
 
-                {template.id === 'ultrasonic-servo-gate' && (
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between">
-                      <span>Jarak Objek (HC-SR04)</span>
-                      <span className="font-bold text-cyan-600 dark:text-cyan-400">
-                        {simState.distanceCm.toFixed(0)} cm
+              {template.id === 'led-button-control' && (
+                <div className="space-y-2 text-xs">
+                  <label className="flex items-center justify-between cursor-pointer text-slate-200">
+                    <span>Auto Blink (Pin D13)</span>
+                    <input
+                      type="checkbox"
+                      checked={simState.autoBlink}
+                      onChange={(e) =>
+                        setSimState((p) => ({ ...p, autoBlink: e.target.checked }))
+                      }
+                      className="rounded accent-amber-500"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleToggleButton}
+                    className="w-full py-1.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
+                  >
+                    Tekan Push Button (D2)
+                  </button>
+                </div>
+              )}
+
+              {template.id === 'traffic-light' && (
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#252529]">
+                    <span className="text-slate-300">Fase Aktif:</span>
+                    <span className="font-bold text-white">
+                      {simState.trafficPhase} ({simState.trafficCountdown}s)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleButton}
+                    className="w-full py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer"
+                  >
+                    Minta Penyeberangan (D2)
+                  </button>
+                </div>
+              )}
+
+              {template.id === 'ultrasonic-servo-gate' && (
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-300">Jarak Objek (HC-SR04)</span>
+                    <span className="font-bold text-cyan-400">
+                      {simState.distanceCm.toFixed(0)} cm
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="2"
+                    max="150"
+                    value={simState.distanceCm}
+                    onChange={(e) =>
+                      setSimState((p) => ({ ...p, distanceCm: Number(e.target.value) }))
+                    }
+                    className="w-full accent-amber-500"
+                  />
+                </div>
+              )}
+
+              {(template.id === 'smart-climate-lcd' || template.id === 'esp32-mqtt-smarthome') && (
+                <div className="space-y-2 text-xs">
+                  <div>
+                    <div className="flex justify-between mb-0.5">
+                      <span className="text-slate-300">Suhu Ruangan (DHT22)</span>
+                      <span className="font-bold text-amber-400">
+                        {simState.temperature.toFixed(1)}°C
                       </span>
                     </div>
                     <input
                       type="range"
-                      min="2"
-                      max="150"
-                      value={simState.distanceCm}
+                      min="15"
+                      max="45"
+                      step="0.5"
+                      value={simState.temperature}
                       onChange={(e) =>
-                        setSimState((p) => ({ ...p, distanceCm: Number(e.target.value) }))
+                        setSimState((p) => ({ ...p, temperature: Number(e.target.value) }))
                       }
                       className="w-full accent-amber-500"
                     />
-                    <p className="text-[10px] text-slate-400">
-                      Geser &lt; 30 cm untuk membuka palang Servo 90°.
-                    </p>
                   </div>
-                )}
-
-                {(template.id === 'smart-climate-lcd' || template.id === 'esp32-mqtt-smarthome') && (
-                  <div className="space-y-2.5 text-xs">
-                    <div>
-                      <div className="flex justify-between mb-1">
-                        <span>Suhu Ruangan (DHT22)</span>
-                        <span className="font-bold text-amber-600 dark:text-amber-400">
-                          {simState.temperature.toFixed(1)}°C
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min="15"
-                        max="45"
-                        step="0.5"
-                        value={simState.temperature}
-                        onChange={(e) =>
-                          setSimState((p) => ({ ...p, temperature: Number(e.target.value) }))
-                        }
-                        className="w-full accent-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex justify-between mb-1">
-                        <span>Kelembaban</span>
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1">
+                      <div className="flex justify-between mb-0.5">
+                        <span className="text-slate-300">Kelembaban</span>
                         <span className="font-bold">{Math.round(simState.humidity)}%</span>
                       </div>
                       <input
@@ -507,198 +810,67 @@ export default function IotLearningPage() {
                             return { ...p, relayOn: next };
                           });
                         }}
-                        className={`w-full py-2 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1 cursor-pointer shrink-0 ${
                           simState.relayOn
                             ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-200 dark:bg-[#251f2b] text-slate-800 dark:text-slate-200'
+                            : 'bg-[#2c2c34] text-slate-200'
                         }`}
                       >
                         <Wifi className="w-3.5 h-3.5" />
-                        <span>Cloud Relay: {simState.relayOn ? 'ON' : 'OFF'}</span>
+                        <span>Relay: {simState.relayOn ? 'ON' : 'OFF'}</span>
                       </button>
                     )}
                   </div>
-                )}
+                </div>
+              )}
 
-                {template.id === 'ldr-smart-streetlight' && (
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between">
-                      <span>Cahaya Sekitar (LDR)</span>
-                      <span className="font-bold text-amber-500">{simState.luxLevel} lux</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1000"
-                      value={simState.luxLevel}
-                      onChange={(e) =>
-                        setSimState((p) => ({ ...p, luxLevel: Number(e.target.value) }))
-                      }
-                      className="w-full accent-amber-500"
-                    />
-                    <p className="text-[10px] text-slate-400">
-                      Geser ke kiri (malam) agar lampu jalan menyala terang via PWM.
-                    </p>
+              {template.id === 'ldr-smart-streetlight' && (
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-300">Cahaya Sekitar (LDR)</span>
+                    <span className="font-bold text-amber-400">{simState.luxLevel} lux</span>
                   </div>
-                )}
-              </div>
-
-              {/* Serial Monitor / MQTT Telemetry */}
-              <div className="flex-1 min-h-[150px] p-3 rounded-2xl bg-[#0d1117] border border-slate-700/70 flex flex-col">
-                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
-                  <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
-                    <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                    Serial Monitor {template.board === 'esp32' ? '& MQTT' : '(9600 baud)'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSerialLogs([])}
-                    className="text-[10px] text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    Bersihkan
-                  </button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1000"
+                    value={simState.luxLevel}
+                    onChange={(e) =>
+                      setSimState((p) => ({ ...p, luxLevel: Number(e.target.value) }))
+                    }
+                    className="w-full accent-amber-500"
+                  />
                 </div>
-                <div className="flex-1 overflow-y-auto font-mono text-[11px] text-emerald-400 space-y-0.5 max-h-[140px] custom-scrollbar">
-                  {serialLogs.map((log, idx) => (
-                    <div key={idx} className="break-all">
-                      {log}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Section Tabs: Code | Components & Pins | Guide */}
-          <div className="flex-1 min-h-[300px] flex flex-col gap-2">
-            <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-[#2a222c] pb-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('code')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  activeTab === 'code'
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#1e1923]'
-                }`}
-              >
-                <Code2 className="w-3.5 h-3.5" />
-                <span>Kode Arduino / ESP32</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('components')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  activeTab === 'components'
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#1e1923]'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Komponen & Fungsi ({template.components.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('guide')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  activeTab === 'guide'
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#1e1923]'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Materi & Tujuan Belajar</span>
-              </button>
+              )}
             </div>
 
-            <div className="flex-1 min-h-0">
-              {activeTab === 'code' && (
-                <IotCodePanel
-                  code={code}
-                  onChangeCode={setCode}
-                  onCodeContextMenu={openCodeMenu}
-                />
-              )}
-
-              {activeTab === 'components' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-4">
-                  {template.components.map((comp) => (
-                    <div
-                      key={comp.id}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        setSelectedComponent(comp);
-                        openComponentMenu(e, comp);
-                      }}
-                      onClick={() => setSelectedComponent(comp)}
-                      className={`p-3.5 rounded-2xl border bg-white dark:bg-[#17131c] cursor-context-menu transition-all ${
-                        selectedComponent?.id === comp.id
-                          ? 'border-amber-500/60 ring-1 ring-amber-500/20'
-                          : 'border-slate-200 dark:border-[#2a222c] hover:border-amber-500/35'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <div>
-                          <h4 className="text-xs font-bold text-slate-900 dark:text-white">{comp.name}</h4>
-                          <p className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
-                            {comp.partNumber} • {comp.role}
-                          </p>
-                        </div>
-                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-[#241d2b] text-slate-500 dark:text-slate-400">
-                          Klik kanan → AI
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-2">
-                        {comp.functionSummary}
-                      </p>
-
-                      <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-[#251f2c]">
-                        {(comp.pins || []).map((p, idx) => (
-                          <div key={idx} className="text-[11px] flex items-center gap-1.5">
-                            <span className="font-mono font-semibold text-cyan-700 dark:text-cyan-400">
-                              {p.pin}
-                            </span>
-                            <span className="text-slate-400">→</span>
-                            <span className="text-slate-700 dark:text-slate-300">{p.target}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activeTab === 'guide' && (
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#17131c] border border-slate-200 dark:border-[#2a222c] space-y-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">
-                      Tentang Proyek: {template.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {template.description}
-                    </p>
+            {/* Serial Monitor */}
+            <div className="xl:col-span-7 p-3 bg-[#0d1117] flex flex-col">
+              <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+                <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                  Serial Monitor {template.board === 'esp32' ? '& MQTT' : '(9600 baud)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSerialLogs([])}
+                  className="text-[10px] text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Bersihkan
+                </button>
+              </div>
+              <div className="overflow-y-auto font-mono text-[11px] text-emerald-400 space-y-0.5 h-[88px] custom-scrollbar">
+                {serialLogs.map((log, idx) => (
+                  <div key={idx} className="break-all">
+                    {log}
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1.5">
-                      Tujuan Pembelajaran
-                    </h4>
-                    <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                      {template.learningObjectives.map((obj, idx) => (
-                        <li key={idx}>{obj}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 dark:border-[#251f2c] text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-4">
-                    <span>Protokol: <strong className="text-slate-700 dark:text-slate-200">{template.protocol}</strong></span>
-                    <span>Estimasi Belajar: <strong className="text-slate-700 dark:text-slate-200">{template.estimatedTime}</strong></span>
-                  </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Right: Built-in IoT AI Tutor Drawer */}
+        {/* FAR RIGHT DRAWER: Built-in IoT AI Tutor */}
         <IotAiTutorPanel
           isOpen={tutorOpen}
           onClose={() => setTutorOpen(false)}
@@ -708,6 +880,76 @@ export default function IotLearningPage() {
           onPendingPromptHandled={() => setPendingPrompt(null)}
         />
       </div>
+
+      {/* Template Picker Modal (Blue '+' button in Wokwi Simulator) */}
+      {templatesModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setTemplatesModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[82vh] bg-[#1e1e22] border border-[#383840] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#323238] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-white">Pilih Proyek / Template Simulasi IoT</h2>
+                <p className="text-[11px] text-slate-400">
+                  Klik salah satu rangkaian lengkap di bawah ini untuk memuat kode & wiring Wokwi.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplatesModalOpen(false)}
+                className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-2.5 custom-scrollbar">
+              {IOT_TEMPLATES.map((tpl) => {
+                const active = tpl.id === template.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleSelectTemplate(tpl)}
+                    className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#00878F]/20 border-[#00979C]'
+                        : 'bg-[#26262b] border-[#34343c] hover:border-slate-500'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-xs font-bold text-white">{tpl.title}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold">
+                          {tpl.board === 'esp32' ? 'ESP32' : 'Arduino Uno R3'}
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold">
+                          {tpl.level}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-300 mb-2">{tpl.subtitle}</p>
+                    <div className="flex flex-wrap gap-1">
+                      {tpl.components.map((c) => (
+                        <span
+                          key={c.id}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-[#1a1a1f] text-slate-300 border border-[#33333b]"
+                        >
+                          {c.name}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Custom Right-Click Context Menu */}
       <IotContextMenu
