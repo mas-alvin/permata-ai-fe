@@ -83,12 +83,12 @@ export default function IotContextMenu({ menu, onClose, onAskAi }) {
     <div
       ref={ref}
       style={{ left: Math.max(8, left), top: Math.max(8, top), width: menuWidth }}
-      className="fixed z-50 rounded-2xl bg-white dark:bg-[#1a151e] border border-slate-200/90 dark:border-white/15 shadow-2xl py-1.5 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-50 rounded-md bg-white dark:bg-[#1b1c22] border border-slate-200 dark:border-[#343642] shadow-2xl py-1 animate-in fade-in zoom-in-95 duration-100"
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="px-3 py-1.5 border-b border-slate-100 dark:border-white/10 flex items-center gap-2">
-        <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
+      <div className="px-3 py-1.5 border-b border-slate-100 dark:border-[#2e303a] flex items-center gap-2">
+        <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+        <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate">
           {isComponent ? menu.component.name : `Kode • Baris ${menu.lineRange}`}
         </span>
       </div>
@@ -111,9 +111,9 @@ export default function IotContextMenu({ menu, onClose, onAskAi }) {
                 });
                 onClose();
               }}
-              className="w-full px-2.5 py-2 rounded-xl text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-amber-500/10 hover:text-amber-800 dark:hover:text-amber-300 flex items-center gap-2.5 transition-colors cursor-pointer"
+              className="w-full px-2.5 py-1.5 rounded text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-amber-500/12 hover:text-amber-700 dark:hover:text-amber-300 flex items-center gap-2.5 transition-colors cursor-pointer"
             >
-              <Icon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <Icon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span className="font-medium">{act.label}</span>
             </button>
           );

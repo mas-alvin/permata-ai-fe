@@ -11,6 +11,7 @@ export default function IotAiTutorPanel({
   isOpen,
   onClose,
   template,
+  currentCode,
   contextItem,
   pendingPrompt,
   onPendingPromptHandled,
@@ -51,8 +52,22 @@ export default function IotAiTutorPanel({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Bangun konteks IoT yang ringkas dan spesifik agar jawaban AI sangat akurat
     let contextBlock = `[Konteks Simulator IoT Permata AI]\nProyek: ${template.title}\nBoard: ${template.boardName}\nProtokol: ${template.protocol}`;
+
+    if (template.isDiy) {
+      const compSummary = (template.components || [])
+        .map((c) => `${c.name} (${c.partNumber})`)
+        .join(', ');
+      const wireSummary = (template.wires || [])
+        .map((w) => w.label || `${w.fromPin || ''} -> ${w.toPin || ''}`)
+        .filter(Boolean)
+        .join('; ');
+      contextBlock += `\nMode: Rakit Sendiri (DIY Sandbox)\nKomponen Terpasang: ${compSummary || 'Belum ada'}\nKabel Terhubung: ${wireSummary || 'Belum ada kabel terpasang'}`;
+      if (currentCode?.trim()) {
+        contextBlock += `\nKode Saat Ini:\n\`\`\`cpp\n${currentCode.slice(0, 1200)}\n\`\`\``;
+      }
+    }
+
     if (customContext?.kind === 'component' && customContext.component) {
       const c = customContext.component;
       const pinText = (c.pins || []).map((p) => `${p.pin} -> ${p.target}`).join('; ');
@@ -116,7 +131,6 @@ export default function IotAiTutorPanel({
     }
   };
 
-  // Auto-trigger or prefill when user clicks a right-click action
   useEffect(() => {
     if (!pendingPrompt) return;
     if (pendingPrompt.custom) {
@@ -131,33 +145,33 @@ export default function IotAiTutorPanel({
   if (!isOpen) return null;
 
   return (
-    <aside className="w-full lg:w-[380px] xl:w-[420px] shrink-0 h-full flex flex-col bg-white dark:bg-[#16121a] border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#2a222c] overflow-hidden">
+    <aside className="w-full lg:w-[360px] xl:w-[400px] shrink-0 h-full flex flex-col bg-white dark:bg-[#18191f] border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#2e303a] overflow-hidden">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-[#2a222c] flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-[#2e303a] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">Tutor AI Arduino & IoT</h3>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-              Klik kanan komponen atau kode untuk bertanya
+              Tanya wiring, komponen, atau minta buatkan kode
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#231d29] transition-colors cursor-pointer"
+          className="p-1.5 rounded text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#252630] transition-colors cursor-pointer"
           aria-label="Tutup Tutor AI"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Active Context Pill */}
+      {/* Active Context Bar */}
       {contextItem && (
-        <div className="px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 shrink-0">
           <span className="truncate font-medium">
             {contextItem.kind === 'component'
               ? `Komponen: ${contextItem.component?.name}`
@@ -169,13 +183,13 @@ export default function IotAiTutorPanel({
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3 custom-scrollbar">
         {messages.length === 0 && !streaming && (
-          <div className="text-center py-8 px-3 space-y-2">
-            <Bot className="w-8 h-8 text-amber-500/70 mx-auto" />
+          <div className="text-center py-6 px-3 space-y-2 border border-dashed border-slate-300 dark:border-[#32343e] rounded">
+            <Bot className="w-7 h-7 text-amber-500/80 mx-auto" />
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Siap Membantu Belajar IoT!
+              Siap Membantu Rakit & Ngoding IoT!
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Klik kanan komponen pada simulator (LED, HC-SR04, Servo, DHT22, ESP32) atau klik kanan baris kode untuk bertanya langsung.
+              Klik kanan komponen atau kode untuk bertanya, atau tanyakan ide kode di kolom bawah (misal: &ldquo;Buatkan kode LED kedip pin 13 dengan tombol pin 2&rdquo;).
             </p>
           </div>
         )}
@@ -185,12 +199,12 @@ export default function IotAiTutorPanel({
             key={m.id}
             className={`flex flex-col gap-1 ${m.role === 'user' ? 'items-end' : 'items-start'}`}
           >
-            <div className="flex items-center gap-1 text-[10px] text-slate-400 px-1">
+            <div className="flex items-center gap-1 text-[10px] text-slate-400 px-0.5">
               {m.role === 'user' ? <UserIcon className="w-3 h-3" /> : <Bot className="w-3 h-3 text-amber-500" />}
               <span>{m.role === 'user' ? 'Anda' : 'Permata AI'}</span>
             </div>
             {m.role === 'user' ? (
-              <div className="max-w-[92%] rounded-2xl rounded-br-sm px-3 py-2 bg-[#40000b] text-white text-xs leading-relaxed whitespace-pre-wrap">
+              <div className="max-w-[92%] rounded px-3 py-2 bg-[#40000b] text-white text-xs leading-relaxed whitespace-pre-wrap">
                 {m.content}
               </div>
             ) : (
@@ -214,7 +228,7 @@ export default function IotAiTutorPanel({
         )}
 
         {error && (
-          <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs">
+          <div className="p-2.5 rounded bg-red-500/10 border border-red-500/20 text-red-500 text-xs">
             {error}
           </div>
         )}
@@ -229,9 +243,9 @@ export default function IotAiTutorPanel({
           setInput('');
           sendQuestion(val);
         }}
-        className="p-3 border-t border-slate-200 dark:border-[#2a222c] bg-slate-50/70 dark:bg-[#1e1924] shrink-0"
+        className="p-2.5 border-t border-slate-200 dark:border-[#2e303a] bg-slate-50 dark:bg-[#1e1f27] shrink-0"
       >
-        <div className="flex items-end gap-2 rounded-xl bg-white dark:bg-[#27202f] border border-slate-200 dark:border-white/10 p-2">
+        <div className="flex items-end gap-2 rounded bg-white dark:bg-[#252630] border border-slate-300 dark:border-[#383a46] p-2">
           <textarea
             ref={inputRef}
             rows={2}
@@ -245,13 +259,13 @@ export default function IotAiTutorPanel({
                 sendQuestion(val);
               }
             }}
-            placeholder="Tanya tentang komponen atau kode ini..."
+            placeholder="Tanya wiring, komponen, atau minta kode..."
             className="flex-1 bg-transparent text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 resize-none focus:outline-none"
           />
           <button
             type="submit"
             disabled={streaming || !input.trim()}
-            className="w-8 h-8 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
           </button>

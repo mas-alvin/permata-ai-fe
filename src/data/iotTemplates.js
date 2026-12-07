@@ -1,13 +1,221 @@
 /**
  * Pustaka Template Pembelajaran Arduino & IoT — Permata AI IoT Studio (Wokwi-Style).
- * Koordinat pin & jalur kabel orthogonal disesuaikan presisi dengan pin header Arduino Uno R3 / ESP32.
+ * Koordinat pin Arduino Uno R3 (240x172 @ x:50, y:150) & ESP32 disesuaikan presisi dengan socket header.
  */
+
+export const UNO_PIN_ANCHORS = [
+  // Top Digital & I2C header (local y = 9)
+  { id: 'SCL', label: 'SCL', dx: 68, dy: 9 },
+  { id: 'SDA', label: 'SDA', dx: 76, dy: 9 },
+  { id: 'AREF', label: 'AREF', dx: 84, dy: 9 },
+  { id: 'GND.1', label: 'GND (Top)', dx: 92, dy: 9 },
+  { id: 'D13', label: 'D13', dx: 100, dy: 9 },
+  { id: 'D12', label: 'D12', dx: 108, dy: 9 },
+  { id: 'D11', label: '~D11', dx: 116, dy: 9 },
+  { id: 'D10', label: '~D10', dx: 124, dy: 9 },
+  { id: 'D9', label: '~D9', dx: 132, dy: 9 },
+  { id: 'D8', label: 'D8', dx: 140, dy: 9 },
+  { id: 'D7', label: 'D7', dx: 156, dy: 9 },
+  { id: 'D6', label: '~D6', dx: 164, dy: 9 },
+  { id: 'D5', label: '~D5', dx: 172, dy: 9 },
+  { id: 'D4', label: 'D4', dx: 180, dy: 9 },
+  { id: 'D3', label: '~D3', dx: 188, dy: 9 },
+  { id: 'D2', label: 'D2', dx: 196, dy: 9 },
+  { id: 'D1', label: 'TX1', dx: 204, dy: 9 },
+  { id: 'D0', label: 'RX0', dx: 212, dy: 9 },
+  // Bottom Power & Analog header (local y = 163)
+  { id: 'IOREF', label: 'IOREF', dx: 100, dy: 163 },
+  { id: 'RESET', label: 'RESET', dx: 108, dy: 163 },
+  { id: '3.3V', label: '3.3V', dx: 116, dy: 163 },
+  { id: '5V', label: '5V', dx: 124, dy: 163 },
+  { id: 'GND.2', label: 'GND', dx: 132, dy: 163 },
+  { id: 'GND.3', label: 'GND', dx: 140, dy: 163 },
+  { id: 'Vin', label: 'Vin', dx: 148, dy: 163 },
+  { id: 'A0', label: 'A0', dx: 168, dy: 163 },
+  { id: 'A1', label: 'A1', dx: 176, dy: 163 },
+  { id: 'A2', label: 'A2', dx: 184, dy: 163 },
+  { id: 'A3', label: 'A3', dx: 192, dy: 163 },
+  { id: 'A4', label: 'A4', dx: 200, dy: 163 },
+  { id: 'A5', label: 'A5', dx: 208, dy: 163 },
+];
+
+export const ESP32_PIN_ANCHORS = [
+  { id: 'GPIO4', label: 'GPIO4', dx: 162, dy: 45 },
+  { id: 'GPIO5', label: 'GPIO5', dx: 162, dy: 60 },
+  { id: 'GPIO18', label: 'GPIO18', dx: 162, dy: 75 },
+  { id: 'GPIO19', label: 'GPIO19', dx: 162, dy: 90 },
+  { id: 'GPIO21', label: 'SDA (21)', dx: 162, dy: 105 },
+  { id: 'GPIO22', label: 'SCL (22)', dx: 162, dy: 120 },
+  { id: 'GPIO26', label: 'GPIO26', dx: 9, dy: 105 },
+  { id: 'GPIO27', label: 'GPIO27', dx: 9, dy: 120 },
+  { id: '3.3V', label: '3V3', dx: 9, dy: 30 },
+  { id: 'GND', label: 'GND', dx: 9, dy: 45 },
+];
+
+export const DIY_COMPONENT_CATALOG = [
+  {
+    type: 'led',
+    color: 'red',
+    name: 'LED Merah 5mm',
+    partNumber: 'LED-5MM-RED',
+    role: 'Indikator Output Digital/PWM',
+    specs: 'Forward Voltage 2.0V, Arus 15–20mA (gunakan Resistor 220Ω).',
+    functionSummary: 'Menyala merah terang ketika menerima tegangan HIGH atau sinyal PWM.',
+    pinAnchors: [
+      { id: 'A', label: 'Anoda (+)', dx: 16, dy: 56 },
+      { id: 'K', label: 'Katoda (-)', dx: 28, dy: 56 },
+    ],
+  },
+  {
+    type: 'led',
+    color: 'amber',
+    name: 'LED Kuning 5mm',
+    partNumber: 'LED-5MM-YELLOW',
+    role: 'Indikator Peringatan / Lampu',
+    specs: 'Forward Voltage 2.1V, Arus 15–20mA.',
+    functionSummary: 'Menyala kuning hangat untuk indikator status atau penerangan.',
+    pinAnchors: [
+      { id: 'A', label: 'Anoda (+)', dx: 16, dy: 56 },
+      { id: 'K', label: 'Katoda (-)', dx: 28, dy: 56 },
+    ],
+  },
+  {
+    type: 'led',
+    color: 'green',
+    name: 'LED Hijau 5mm',
+    partNumber: 'LED-5MM-GREEN',
+    role: 'Indikator Status Aktif',
+    specs: 'Forward Voltage 2.2V, Arus 15–20mA.',
+    functionSummary: 'Menyala hijau ketika sistem aktif atau jalur terbuka.',
+    pinAnchors: [
+      { id: 'A', label: 'Anoda (+)', dx: 16, dy: 56 },
+      { id: 'K', label: 'Katoda (-)', dx: 28, dy: 56 },
+    ],
+  },
+  {
+    type: 'resistor',
+    name: 'Resistor 220Ω',
+    partNumber: 'Carbon Film 220Ω 1/4W',
+    role: 'Pembatas Arus LED / Basis Transistor',
+    specs: '220 Ohm ±5% (Merah-Merah-Coklat-Emas).',
+    functionSummary: 'Membatasi arus listrik agar LED atau Basis transistor tidak kelebihan arus.',
+    pinAnchors: [
+      { id: 'L1', label: 'Kaki 1', dx: 0, dy: 14 },
+      { id: 'L2', label: 'Kaki 2', dx: 74, dy: 14 },
+    ],
+  },
+  {
+    type: 'transistor',
+    name: 'Transistor NPN 2N2222',
+    partNumber: '2N2222A TO-92',
+    role: 'Saklar Elektronik & Penguat Arus',
+    specs: 'NPN BJT, Ic max 600mA, Vce 40V (Pin: E-B-C).',
+    functionSummary: 'Mengendalikan beban arus besar menggunakan sinyal kecil dari pin Arduino pada kaki Base (B).',
+    pinAnchors: [
+      { id: 'E', label: 'Emitter (E)', dx: 14, dy: 58 },
+      { id: 'B', label: 'Base (B)', dx: 26, dy: 58 },
+      { id: 'C', label: 'Collector (C)', dx: 38, dy: 58 },
+    ],
+  },
+  {
+    type: 'button',
+    name: 'Tactile Push Button',
+    partNumber: 'SW-PUSH-6x6mm',
+    role: 'Input Saklar Tekan Digital',
+    specs: 'Normally Open (NO), kompatibel INPUT_PULLUP.',
+    functionSummary: 'Mengirim sinyal LOW/HIGH ke pin digital saat tombol ditekan.',
+    pinAnchors: [
+      { id: 'P1', label: 'Pin 1', dx: 0, dy: 24 },
+      { id: 'P2', label: 'Pin 2', dx: 58, dy: 24 },
+    ],
+  },
+  {
+    type: 'buzzer',
+    name: 'Piezo Buzzer 5V',
+    partNumber: 'Piezo Speaker 5V',
+    role: 'Aktuator Suara / Alarm',
+    specs: 'Nada via fungsi tone(pin, freq).',
+    functionSummary: 'Menghasilkan bunyi klik atau nada alarm saat diberi sinyal PWM/tone.',
+    pinAnchors: [
+      { id: 'NEG', label: '-', dx: 18, dy: 60 },
+      { id: 'POS', label: '+', dx: 34, dy: 60 },
+    ],
+  },
+  {
+    type: 'servo',
+    name: 'Micro Servo SG90',
+    partNumber: 'TowerPro SG90',
+    role: 'Aktuator Sudut 0°–180°',
+    specs: 'PWM 50Hz (Library <Servo.h>).',
+    functionSummary: 'Memutar tuas servo secara presisi sesuai perintah sudut.',
+    pinAnchors: [
+      { id: 'SIG', label: 'Signal', dx: 4, dy: 26 },
+      { id: 'VCC', label: '5V', dx: 4, dy: 36 },
+      { id: 'GND', label: 'GND', dx: 4, dy: 46 },
+    ],
+  },
+  {
+    type: 'tm1637',
+    name: '4-Digit 7-Segment TM1637',
+    partNumber: 'TM1637 Red 0.36"',
+    role: 'Tampilan Angka 4 Digit',
+    specs: '2 pin data CLK & DIO.',
+    functionSummary: 'Menampilkan angka counter, timer, atau skor 4 digit.',
+    pinAnchors: [
+      { id: 'CLK', label: 'CLK', dx: 120, dy: 19 },
+      { id: 'DIO', label: 'DIO', dx: 120, dy: 29 },
+      { id: 'VCC', label: 'VCC', dx: 120, dy: 39 },
+      { id: 'GND', label: 'GND', dx: 120, dy: 49 },
+    ],
+  },
+  {
+    type: 'oled',
+    name: 'OLED SSD1306 (128×64)',
+    partNumber: 'SSD1306 I2C 0.96"',
+    role: 'Layar Grafis I2C',
+    specs: 'I2C 0x3C (SDA & SCL).',
+    functionSummary: 'Menampilkan teks, grafik, dan animasi piksel monokrom.',
+    pinAnchors: [
+      { id: 'GND', label: 'GND', dx: 26, dy: 9 },
+      { id: 'VCC', label: 'VCC', dx: 40, dy: 9 },
+      { id: 'SCL', label: 'SCL', dx: 54, dy: 9 },
+      { id: 'SDA', label: 'SDA', dx: 68, dy: 9 },
+    ],
+  },
+  {
+    type: 'ultrasonic',
+    name: 'Ultrasonik HC-SR04',
+    partNumber: 'HC-SR04',
+    role: 'Sensor Jarak Non-Kontak',
+    specs: 'Jangkauan 2–400cm (TRIG & ECHO).',
+    functionSummary: 'Mengukur jarak objek menggunakan pantulan gelombang ultrasonik.',
+    pinAnchors: [
+      { id: 'VCC', label: 'VCC', dx: 44, dy: 58 },
+      { id: 'TRIG', label: 'TRIG', dx: 58, dy: 58 },
+      { id: 'ECHO', label: 'ECHO', dx: 72, dy: 58 },
+      { id: 'GND', label: 'GND', dx: 86, dy: 58 },
+    ],
+  },
+  {
+    type: 'relay',
+    name: 'Modul Relay 5V + Kipas',
+    partNumber: 'SRD-05VDC-SL-C',
+    role: 'Saklar Beban Daya Tinggi',
+    specs: 'Optocoupler isolation, 10A max.',
+    functionSummary: 'Menyalakan motor kipas/lampu AC melalui sinyal kontrol rendah.',
+    pinAnchors: [
+      { id: 'IN', label: 'IN', dx: 4, dy: 27 },
+      { id: 'VCC', label: 'VCC', dx: 4, dy: 38 },
+      { id: 'GND', label: 'GND', dx: 4, dy: 49 },
+    ],
+  },
+];
 
 export const IOT_TEMPLATES = [
   {
     id: 'wokwi-arcade-dino',
     title: 'Arcade Counter & OLED SSD1306',
-    subtitle: 'Arduino Uno + TM1637 7-Segment + OLED SSD1306 + Rotary KY-040 + Buzzer',
+    subtitle: 'Arduino Uno R3 + TM1637 7-Segment + OLED SSD1306 + Rotary KY-040 + Buzzer',
     level: 'Menengah',
     board: 'uno',
     boardName: 'Arduino Uno R3 (ATmega328P)',
@@ -31,8 +239,8 @@ export const IOT_TEMPLATES = [
         name: 'Arduino Uno R3',
         partNumber: 'ATmega328P (5V / 16MHz)',
         role: 'Mainboard Mikrokontroler Utama',
-        x: 55,
-        y: 155,
+        x: 50,
+        y: 150,
         pins: [
           { pin: 'A4 (SDA) & A5 (SCL)', target: 'Bus I2C OLED SSD1306' },
           { pin: 'D5 (DIO) & D6 (CLK)', target: 'Modul 4-Digit TM1637' },
@@ -50,8 +258,8 @@ export const IOT_TEMPLATES = [
         name: '4-Digit 7-Segment TM1637',
         partNumber: 'TM1637 Red 0.36"',
         role: 'Layar Skor Angka 4 Digit',
-        x: 265,
-        y: 35,
+        x: 345,
+        y: 36,
         pins: [
           { pin: 'CLK', target: 'Pin Digital D6 Arduino' },
           { pin: 'DIO', target: 'Pin Digital D5 Arduino' },
@@ -68,7 +276,7 @@ export const IOT_TEMPLATES = [
         name: 'Piezo Buzzer',
         partNumber: 'Piezo Speaker 5V',
         role: 'Aktuator Efek Suara (Audio Feedback)',
-        x: 455,
+        x: 540,
         y: 38,
         pins: [
           { pin: 'Terminal 1 (-)', target: 'Pin GND Arduino' },
@@ -84,15 +292,15 @@ export const IOT_TEMPLATES = [
         name: 'OLED Display SSD1306 (128×64)',
         partNumber: 'SSD1306 I2C 0.96"',
         role: 'Layar Grafis & Status Sistem',
-        x: 395,
-        y: 145,
+        x: 475,
+        y: 148,
         pins: [
           { pin: 'GND', target: 'GND Arduino' },
           { pin: 'VCC', target: '5V Arduino' },
           { pin: 'SCL', target: 'Pin A5 (SCL) Arduino' },
           { pin: 'SDA', target: 'Pin A4 (SDA) Arduino' },
         ],
-        specs: 'Resolusi 128×64 piksel monokrom, komunikasi I2C (alamat 0x3C), tanpa backlight.',
+        specs: 'Resolusi 128×64 piksel monokrom, komunikasi I2C (alamat 0x3C).',
         functionSummary:
           'Menampilkan animasi grafis Dino / level bar, nilai encoder, serta status game secara tajam.',
       },
@@ -102,8 +310,8 @@ export const IOT_TEMPLATES = [
         name: 'Rotary Encoder KY-040',
         partNumber: 'KY-040 Incremental + Push Switch',
         role: 'Input Putar 360° & Tombol Klik',
-        x: 345,
-        y: 268,
+        x: 420,
+        y: 274,
         pins: [
           { pin: 'CLK', target: 'Pin D2 (Interrupt)' },
           { pin: 'DT', target: 'Pin D4' },
@@ -113,32 +321,32 @@ export const IOT_TEMPLATES = [
         ],
         specs: '20 pulsa per putaran penuh (360°), dilengkapi saklar tekan terintegrasi (SW).',
         functionSummary:
-          'Mendeteksi arah putaran searah/berlawanan jarum jam untuk menaik-turunkan nilai atau menggerakkan karakter, serta tombol tekan untuk lompat/reset.',
+          'Mendeteksi arah putaran searah/berlawanan jarum jam untuk menaik-turunkan skor, serta tombol tekan untuk aksi lompat.',
       },
     ],
     wires: [
-      { points: '164,163 164,22 505,22 505,98 485,98', color: '#a855f7', label: 'D10 → Buzzer +' },
-      { points: '136,163 136,115 470,115 470,98', color: '#1e293b', label: 'GND → Buzzer -' },
-      { points: '195,163 195,18 395,18 395,55 375,55', color: '#22c55e', label: 'D6 → TM1637 CLK' },
-      { points: '202,163 202,28 386,28 386,65 375,65', color: '#16a34a', label: 'D5 → TM1637 DIO' },
-      { points: '150,292 150,335 535,335 535,75 375,75', color: '#ef4444', label: '5V → TM1637 VCC' },
-      { points: '157,292 157,344 545,344 545,85 375,85', color: '#334155', label: 'GND → TM1637 GND' },
-      { points: '223,163 223,132 325,132 325,280 345,280', color: '#f97316', label: 'D2 → KY040 CLK' },
-      { points: '209,163 209,140 315,140 315,290 345,290', color: '#eab308', label: 'D4 → KY040 DT' },
-      { points: '216,163 216,148 305,148 305,300 345,300', color: '#94a3b8', label: 'D3 → KY040 SW' },
-      { points: '223,292 223,320 450,320 450,152', color: '#22c55e', label: 'A4 (SDA) → OLED SDA' },
-      { points: '230,292 230,312 440,312 440,152', color: '#3b82f6', label: 'A5 (SCL) → OLED SCL' },
+      { points: '174,159 174,16 618,16 618,116 574,116 574,98', color: '#a855f7', label: 'D10 → Buzzer +' },
+      { points: '142,159 142,126 558,126 558,98', color: '#111827', label: 'GND → Buzzer -' },
+      { points: '214,159 214,22 490,22 490,55 465,55', color: '#22c55e', label: 'D6 → TM1637 CLK' },
+      { points: '222,159 222,30 482,30 482,65 465,65', color: '#16a34a', label: 'D5 → TM1637 DIO' },
+      { points: '174,313 174,358 602,358 602,314 508,314', color: '#ef4444', label: '5V → Modules' },
+      { points: '182,313 182,368 614,368 614,324 508,324', color: '#1f2937', label: 'GND → Modules' },
+      { points: '246,159 246,134 535,134 535,284 508,284', color: '#f97316', label: 'D2 → KY040 CLK' },
+      { points: '230,159 230,141 527,141 527,294 508,294', color: '#eab308', label: 'D4 → KY040 DT' },
+      { points: '238,159 238,148 519,148 519,304 508,304', color: '#94a3b8', label: 'D3 → KY040 SW' },
+      { points: '250,313 250,348 558,348 558,138 543,138 543,157', color: '#22c55e', label: 'A4 (SDA) → OLED SDA' },
+      { points: '258,313 258,339 548,339 548,142 529,142 529,157', color: '#3b82f6', label: 'A5 (SCL) → OLED SCL' },
     ],
     diagramJson: `{
   "version": 1,
   "author": "Permata AI IoT Studio",
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 155, "left": 55 },
-    { "type": "wokwi-tm1637-7segment", "id": "sevseg1", "top": 35, "left": 265, "attrs": { "color": "red" } },
-    { "type": "board-ssd1306", "id": "oled1", "top": 145, "left": 395 },
-    { "type": "wokwi-ky-040", "id": "encoder1", "top": 268, "left": 345 },
-    { "type": "wokwi-buzzer", "id": "bz1", "top": 38, "left": 455 }
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-tm1637-7segment", "id": "sevseg1", "top": 36, "left": 345, "attrs": { "color": "red" } },
+    { "type": "board-ssd1306", "id": "oled1", "top": 148, "left": 475 },
+    { "type": "wokwi-ky-040", "id": "encoder1", "top": 274, "left": 420 },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 38, "left": 540 }
   ],
   "connections": [
     [ "sevseg1:CLK", "uno:6", "green" ],
@@ -227,8 +435,8 @@ void loop() {
         name: 'Arduino Uno R3',
         partNumber: 'ATmega328P (5V / 16MHz)',
         role: 'Mikrokontroler Utama',
-        x: 55,
-        y: 155,
+        x: 50,
+        y: 150,
         pins: [
           { pin: 'D13', target: 'Anoda LED Merah via Resistor 220Ω' },
           { pin: 'D2', target: 'Kaki 1 Push Button (INPUT_PULLUP)' },
@@ -244,7 +452,7 @@ void loop() {
         name: 'Resistor 220Ω (R1)',
         partNumber: 'Carbon Film 220 Ohm 1/4W',
         role: 'Pembatas Arus LED',
-        x: 315,
+        x: 345,
         y: 95,
         pins: [
           { pin: 'Kaki A', target: 'Pin Digital D13' },
@@ -261,8 +469,8 @@ void loop() {
         name: 'LED Merah 5mm',
         partNumber: 'LED-5MM-RED',
         role: 'Indikator Visual',
-        x: 445,
-        y: 72,
+        x: 495,
+        y: 55,
         pins: [
           { pin: 'Anoda (+)', target: 'Resistor R1 (dari D13)' },
           { pin: 'Katoda (-)', target: 'GND Arduino' },
@@ -276,8 +484,8 @@ void loop() {
         name: 'Tactile Push Button',
         partNumber: 'SW-PUSH-6x6mm',
         role: 'Input Saklar Sesaat',
-        x: 375,
-        y: 230,
+        x: 420,
+        y: 235,
         pins: [
           { pin: 'Pin A', target: 'Pin Digital D2' },
           { pin: 'Pin B', target: 'GND Arduino' },
@@ -287,20 +495,20 @@ void loop() {
       },
     ],
     wires: [
-      { points: '143,163 143,109 315,109', color: '#ef4444', label: 'D13 → R1' },
-      { points: '385,109 461,109 461,125', color: '#f97316', label: 'R1 → LED+' },
-      { points: '473,125 473,142 136,142 136,163', color: '#334155', label: 'LED- → GND' },
-      { points: '223,163 223,253 375,253', color: '#3b82f6', label: 'D2 → BTN' },
-      { points: '431,253 450,253 450,320 157,320 157,292', color: '#334155', label: 'BTN → GND' },
+      { points: '150,159 150,109 345,109', color: '#ef4444', label: 'D13 → R1' },
+      { points: '419,109 511,109', color: '#f97316', label: 'R1 → LED+' },
+      { points: '523,111 523,134 142,134 142,159', color: '#1f2937', label: 'LED- → GND' },
+      { points: '246,159 246,259 420,259', color: '#3b82f6', label: 'D2 → BTN' },
+      { points: '478,259 500,259 500,336 182,336 182,313', color: '#1f2937', label: 'BTN → GND' },
     ],
     diagramJson: `{
   "version": 1,
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 155, "left": 55 },
-    { "type": "wokwi-resistor", "id": "r1", "top": 95, "left": 315, "attrs": { "value": "220" } },
-    { "type": "wokwi-led", "id": "led1", "top": 72, "left": 445, "attrs": { "color": "red" } },
-    { "type": "wokwi-pushbutton", "id": "btn1", "top": 230, "left": 375 }
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-resistor", "id": "r1", "top": 95, "left": 345, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "led1", "top": 55, "left": 495, "attrs": { "color": "red" } },
+    { "type": "wokwi-pushbutton", "id": "btn1", "top": 235, "left": 420 }
   ]
 }`,
     code: `// Template 2: LED Blink & Kontrol Push Button (Arduino Uno)
@@ -321,6 +529,133 @@ void loop() {
     ledState = !ledState;
     digitalWrite(PIN_LED, ledState ? HIGH : LOW);
     Serial.println(ledState ? "LED: ON" : "LED: OFF");
+    delay(250);
+  }
+}`,
+  },
+  {
+    id: 'transistor-driver',
+    title: 'Saklar Transistor 2N2222 + LED',
+    subtitle: 'Pengendali Arus Menggunakan Transistor NPN BJT & Resistor Basis',
+    level: 'Menengah',
+    board: 'uno',
+    boardName: 'Arduino Uno R3 (ATmega328P)',
+    protocol: 'BJT Transistor Switching (D9 + Tombol D2)',
+    estimatedTime: '15 Menit',
+    description:
+      'Pelajari cara menggunakan Transistor NPN (2N2222) sebagai saklar elektronik: arus kecil dari pin D9 mengalir melewati resistor 220Ω ke kaki Base (B), mengaktifkan jalur Collector (C) ke Emitter (E) untuk menyalakan beban LED berarus lebih besar.',
+    learningObjectives: [
+      'Memahami fungsi kaki Emitter (E), Base (B), dan Collector (C) pada Transistor NPN',
+      'Menggunakan pin PWM Arduino sebagai sinyal trigger saklar transistor',
+    ],
+    defaultInputs: { buttonPressed: false },
+    components: [
+      {
+        id: 'board-uno',
+        type: 'board',
+        name: 'Arduino Uno R3',
+        partNumber: 'ATmega328P',
+        role: 'Pemberi Sinyal Base Transistor',
+        x: 50,
+        y: 150,
+        pins: [
+          { pin: 'D9', target: 'Resistor R1 → Base (B) Transistor' },
+          { pin: 'D2', target: 'Push Button Kontrol' },
+          { pin: '5V & GND', target: 'Daya Kolektor & Emitter' },
+        ],
+        specs: 'Tegangan sinyal pin 5V, batas aman pin I/O 20–40mA.',
+        functionSummary: 'Mengirim arus kecil pemicu transistor pada kaki Base melalui pin D9.',
+      },
+      {
+        id: 'resistor-base',
+        type: 'resistor',
+        name: 'Resistor Basis 220Ω',
+        partNumber: 'Resistor 220Ω 1/4W',
+        role: 'Pembatas Arus Basis Transistor',
+        x: 340,
+        y: 195,
+        pins: [{ pin: 'Kaki 1', target: 'Pin D9' }, { pin: 'Kaki 2', target: 'Base (B) 2N2222' }],
+        specs: '220Ω ±5%.',
+        functionSummary: 'Mengatur arus masuk menuju Base (B) agar transistor masuk daerah saturasi secara aman.',
+      },
+      {
+        id: 'npn-2n2222',
+        type: 'transistor',
+        name: 'Transistor NPN 2N2222',
+        partNumber: '2N2222A (TO-92)',
+        role: 'Saklar Elektronik Penguat Arus',
+        x: 455,
+        y: 185,
+        pins: [
+          { pin: 'Emitter (E)', target: 'GND Arduino' },
+          { pin: 'Base (B)', target: 'Resistor dari Pin D9' },
+          { pin: 'Collector (C)', target: 'Katoda (-) LED Daya' },
+        ],
+        specs: 'NPN Silicon, Ic max 600mA.',
+        functionSummary: 'Menghubungkan katoda LED ke GND saat kaki Base (B) diberi sinyal HIGH dari pin D9.',
+      },
+      {
+        id: 'led-power',
+        type: 'led',
+        color: 'green',
+        name: 'LED Hijau Indikator',
+        partNumber: 'LED-5MM-GREEN',
+        role: 'Beban yang Dikendalikan Transistor',
+        x: 485,
+        y: 65,
+        pins: [{ pin: 'Anoda (+)', target: '5V Arduino' }, { pin: 'Katoda (-)', target: 'Collector (C) Transistor' }],
+        specs: 'Forward Voltage 2.2V.',
+        functionSummary: 'Menyala terang saat jalur Collector-Emitter transistor konduksi (ON).',
+      },
+      {
+        id: 'btn-trig',
+        type: 'button',
+        name: 'Tombol Trigger D2',
+        partNumber: 'SW-PUSH-6x6mm',
+        role: 'Kontrol ON/OFF Transistor',
+        x: 350,
+        y: 280,
+        pins: [{ pin: 'Pin 1', target: 'Pin D2' }, { pin: 'Pin 2', target: 'GND' }],
+        specs: 'INPUT_PULLUP aktif LOW.',
+        functionSummary: 'Mengubah status saklar transistor ketika tombol ditekan.',
+      },
+    ],
+    wires: [
+      { points: '182,159 182,140 325,140 325,209 340,209', color: '#f97316', label: 'D9 → R_Base' },
+      { points: '414,209 481,209 481,243', color: '#eab308', label: 'R_Base → Base (B)' },
+      { points: '493,243 493,145 513,145 513,121', color: '#22c55e', label: 'Collector → LED-' },
+      { points: '501,121 501,346 174,346 174,313', color: '#ef4444', label: '5V → LED+' },
+      { points: '469,243 469,336 182,336 182,313', color: '#1f2937', label: 'Emitter → GND' },
+      { points: '246,159 246,304 350,304', color: '#3b82f6', label: 'D2 → Button' },
+    ],
+    diagramJson: `{
+  "version": 1,
+  "editor": "permata-wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-resistor", "id": "r_base", "top": 195, "left": 340, "attrs": { "value": "220" } },
+    { "type": "wokwi-npn-transistor", "id": "q1", "top": 185, "left": 455, "attrs": { "model": "2N2222" } },
+    { "type": "wokwi-led", "id": "led1", "top": 65, "left": 485, "attrs": { "color": "green" } },
+    { "type": "wokwi-pushbutton", "id": "btn1", "top": 280, "left": 350 }
+  ]
+}`,
+    code: `// Template 3: Saklar Transistor NPN 2N2222 + LED
+const int PIN_BASE = 9;
+const int PIN_BTN  = 2;
+bool driverOn = false;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(PIN_BASE, OUTPUT);
+  pinMode(PIN_BTN, INPUT_PULLUP);
+  Serial.println("Tekan tombol untuk mengaktifkan Basis Transistor 2N2222.");
+}
+
+void loop() {
+  if (digitalRead(PIN_BTN) == LOW) {
+    driverOn = !driverOn;
+    digitalWrite(PIN_BASE, driverOn ? HIGH : LOW);
+    Serial.println(driverOn ? "Transistor ON -> LED Menyala" : "Transistor OFF");
     delay(250);
   }
 }`,
@@ -348,8 +683,8 @@ void loop() {
         name: 'Arduino Uno R3',
         partNumber: 'ATmega328P',
         role: 'Pengontrol Fase Lampu',
-        x: 55,
-        y: 155,
+        x: 50,
+        y: 150,
         pins: [
           { pin: 'D13', target: 'LED Merah' },
           { pin: 'D12', target: 'LED Kuning' },
@@ -366,7 +701,7 @@ void loop() {
         name: 'LED Merah (Stop)',
         partNumber: 'LED-5MM-RED',
         role: 'Indikator Berhenti (D13)',
-        x: 340,
+        x: 370,
         y: 55,
         pins: [{ pin: 'Anoda', target: 'D13' }, { pin: 'Katoda', target: 'GND' }],
         specs: 'Aktif saat fase MERAH.',
@@ -379,7 +714,7 @@ void loop() {
         name: 'LED Kuning (Siap)',
         partNumber: 'LED-5MM-YELLOW',
         role: 'Indikator Transisi (D12)',
-        x: 420,
+        x: 455,
         y: 55,
         pins: [{ pin: 'Anoda', target: 'D12' }, { pin: 'Katoda', target: 'GND' }],
         specs: 'Aktif 2 detik sebelum Merah.',
@@ -392,7 +727,7 @@ void loop() {
         name: 'LED Hijau (Jalan)',
         partNumber: 'LED-5MM-GREEN',
         role: 'Indikator Jalan (D11)',
-        x: 500,
+        x: 540,
         y: 55,
         pins: [{ pin: 'Anoda', target: 'D11' }, { pin: 'Katoda', target: 'GND' }],
         specs: 'Aktif saat jalur kendaraan lancar.',
@@ -404,7 +739,7 @@ void loop() {
         name: 'Tombol Pejalan Kaki',
         partNumber: 'SW-PEDESTRIAN',
         role: 'Pemicu Penyeberangan (D2)',
-        x: 390,
+        x: 430,
         y: 235,
         pins: [{ pin: 'Pin A', target: 'D2' }, { pin: 'Pin B', target: 'GND' }],
         specs: 'INPUT_PULLUP aktif rendah (LOW).',
@@ -412,23 +747,23 @@ void loop() {
       },
     ],
     wires: [
-      { points: '143,163 143,130 356,130 356,110', color: '#ef4444', label: 'D13 → Merah' },
-      { points: '150,163 150,122 436,122 436,110', color: '#eab308', label: 'D12 → Kuning' },
-      { points: '157,163 157,114 516,114 516,110', color: '#22c55e', label: 'D11 → Hijau' },
-      { points: '223,163 223,258 390,258', color: '#3b82f6', label: 'D2 → Tombol' },
+      { points: '150,159 150,130 386,130 386,111', color: '#ef4444', label: 'D13 → Merah' },
+      { points: '158,159 158,122 471,122 471,111', color: '#eab308', label: 'D12 → Kuning' },
+      { points: '166,159 166,114 556,114 556,111', color: '#22c55e', label: 'D11 → Hijau' },
+      { points: '246,159 246,259 430,259', color: '#3b82f6', label: 'D2 → Tombol' },
     ],
     diagramJson: `{
   "version": 1,
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 155, "left": 55 },
-    { "type": "wokwi-led", "id": "led_r", "top": 55, "left": 340, "attrs": { "color": "red" } },
-    { "type": "wokwi-led", "id": "led_y", "top": 55, "left": 420, "attrs": { "color": "yellow" } },
-    { "type": "wokwi-led", "id": "led_g", "top": 55, "left": 500, "attrs": { "color": "green" } },
-    { "type": "wokwi-pushbutton", "id": "btn_ped", "top": 235, "left": 390 }
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-led", "id": "led_r", "top": 55, "left": 370, "attrs": { "color": "red" } },
+    { "type": "wokwi-led", "id": "led_y", "top": 55, "left": 455, "attrs": { "color": "yellow" } },
+    { "type": "wokwi-led", "id": "led_g", "top": 55, "left": 540, "attrs": { "color": "green" } },
+    { "type": "wokwi-pushbutton", "id": "btn_ped", "top": 235, "left": 430 }
   ]
 }`,
-    code: `// Template 3: Lampu Lalu Lintas Pintar + Tombol Penyeberangan
+    code: `// Template 4: Lampu Lalu Lintas Pintar + Tombol Penyeberangan
 const int LED_RED = 13, LED_YELLOW = 12, LED_GREEN = 11, BTN_CROSS = 2;
 
 void setLights(bool r, bool y, bool g) {
@@ -469,8 +804,8 @@ void loop() {
         name: 'Arduino Uno R3',
         partNumber: 'ATmega328P',
         role: 'Controller Ultrasonik & PWM Servo',
-        x: 55,
-        y: 155,
+        x: 50,
+        y: 150,
         pins: [
           { pin: 'D7 / D6', target: 'TRIG / ECHO HC-SR04' },
           { pin: 'D9 (PWM)', target: 'Signal Servo SG90' },
@@ -485,8 +820,8 @@ void loop() {
         name: 'Sensor Ultrasonik HC-SR04',
         partNumber: 'HC-SR04 (2cm - 400cm)',
         role: 'Sensor Jarak Non-Kontak',
-        x: 330,
-        y: 48,
+        x: 375,
+        y: 45,
         pins: [
           { pin: 'VCC', target: '5V' },
           { pin: 'TRIG', target: 'D7' },
@@ -502,7 +837,7 @@ void loop() {
         name: 'Micro Servo SG90',
         partNumber: 'TowerPro SG90',
         role: 'Aktuator Palang Parkir',
-        x: 425,
+        x: 470,
         y: 185,
         pins: [{ pin: 'Signal', target: 'D9 (PWM)' }, { pin: 'VCC/GND', target: '5V/GND' }],
         specs: 'Sudut 0°–180°, torsi 1.8 kg·cm.',
@@ -514,7 +849,7 @@ void loop() {
         name: 'Piezo Buzzer 5V',
         partNumber: 'Piezo Buzzer',
         role: 'Indikator Suara',
-        x: 325,
+        x: 360,
         y: 255,
         pins: [{ pin: '+', target: 'D4' }, { pin: '-', target: 'GND' }],
         specs: 'Output suara 85dB.',
@@ -522,22 +857,22 @@ void loop() {
       },
     ],
     wires: [
-      { points: '188,163 188,125 385,125 385,105', color: '#06b6d4', label: 'D7 → TRIG' },
-      { points: '195,163 195,133 400,133 400,105', color: '#8b5cf6', label: 'D6 → ECHO' },
-      { points: '171,163 171,142 425,142 425,215', color: '#f97316', label: 'D9 → Servo' },
-      { points: '209,163 209,280 325,280', color: '#ec4899', label: 'D4 → Buzzer' },
+      { points: '206,159 206,125 433,125 433,103', color: '#06b6d4', label: 'D7 → TRIG' },
+      { points: '214,159 214,133 447,133 447,103', color: '#8b5cf6', label: 'D6 → ECHO' },
+      { points: '182,159 182,141 474,141 474,211', color: '#f97316', label: 'D9 → Servo' },
+      { points: '230,159 230,280 360,280', color: '#ec4899', label: 'D4 → Buzzer' },
     ],
     diagramJson: `{
   "version": 1,
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 155, "left": 55 },
-    { "type": "wokwi-hc-sr04", "id": "ultrasonic1", "top": 48, "left": 330 },
-    { "type": "wokwi-servo", "id": "servo1", "top": 185, "left": 425 },
-    { "type": "wokwi-buzzer", "id": "bz1", "top": 255, "left": 325 }
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-hc-sr04", "id": "ultrasonic1", "top": 45, "left": 375 },
+    { "type": "wokwi-servo", "id": "servo1", "top": 185, "left": 470 },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 255, "left": 360 }
   ]
 }`,
-    code: `// Template 4: Palang Pintu Otomatis (HC-SR04 + Servo SG90 + Buzzer)
+    code: `// Template 5: Palang Pintu Otomatis (HC-SR04 + Servo SG90 + Buzzer)
 #include <Servo.h>
 
 const int TRIG_PIN = 7, ECHO_PIN = 6, SERVO_PIN = 9, BUZZER_PIN = 4;
@@ -586,8 +921,8 @@ void loop() {
         name: 'Arduino Uno R3',
         partNumber: 'ATmega328P',
         role: 'I2C Master & Pengontrol Iklim',
-        x: 55,
-        y: 155,
+        x: 50,
+        y: 150,
         pins: [
           { pin: 'A4 / A5', target: 'SDA / SCL LCD 16x2' },
           { pin: 'D2', target: 'DATA DHT22' },
@@ -602,8 +937,8 @@ void loop() {
         name: 'Sensor DHT22',
         partNumber: 'AM2302 / DHT22',
         role: 'Sensor Suhu & Kelembaban',
-        x: 315,
-        y: 42,
+        x: 355,
+        y: 40,
         pins: [{ pin: 'VCC', target: '5V' }, { pin: 'DATA', target: 'D2' }, { pin: 'GND', target: 'GND' }],
         specs: 'Suhu -40°C..+80°C (±0.5°C), Kelembaban 0–100%.',
         functionSummary: 'Mengirim pembacaan suhu & kelembaban digital ke Arduino.',
@@ -614,7 +949,7 @@ void loop() {
         name: 'LCD 16x2 Modul I2C',
         partNumber: 'HD44780 + PCF8574',
         role: 'Layar Informasi 16×2',
-        x: 390,
+        x: 440,
         y: 135,
         pins: [{ pin: 'SDA', target: 'A4' }, { pin: 'SCL', target: 'A5' }],
         specs: 'Alamat I2C 0x27.',
@@ -626,7 +961,7 @@ void loop() {
         name: 'Modul Relay 5V + Kipas',
         partNumber: 'SRD-05VDC-SL-C',
         role: 'Saklar Beban Kipas',
-        x: 345,
+        x: 390,
         y: 255,
         pins: [{ pin: 'IN', target: 'D8' }, { pin: 'COM/NO', target: 'Motor Kipas' }],
         specs: 'Optocoupler isolation, maks 10A 250VAC.',
@@ -634,22 +969,22 @@ void loop() {
       },
     ],
     wires: [
-      { points: '223,163 223,130 345,130 345,115', color: '#eab308', label: 'D2 → DHT22' },
-      { points: '223,292 223,320 430,320 430,210', color: '#22c55e', label: 'A4 (SDA) → LCD' },
-      { points: '230,292 230,312 420,312 420,210', color: '#3b82f6', label: 'A5 (SCL) → LCD' },
-      { points: '178,163 178,142 325,142 325,280 345,280', color: '#ef4444', label: 'D8 → Relay IN' },
+      { points: '246,159 246,125 385,125 385,114', color: '#eab308', label: 'D2 → DHT22' },
+      { points: '250,313 250,340 475,340 475,207', color: '#22c55e', label: 'A4 (SDA) → LCD' },
+      { points: '258,313 258,332 465,332 465,207', color: '#3b82f6', label: 'A5 (SCL) → LCD' },
+      { points: '190,159 190,138 340,138 340,282 394,282', color: '#ef4444', label: 'D8 → Relay IN' },
     ],
     diagramJson: `{
   "version": 1,
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 155, "left": 55 },
-    { "type": "wokwi-dht22", "id": "dht1", "top": 42, "left": 315 },
-    { "type": "wokwi-lcd1602", "id": "lcd1", "top": 135, "left": 390 },
-    { "type": "wokwi-relay-module", "id": "relay1", "top": 255, "left": 345 }
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-dht22", "id": "dht1", "top": 40, "left": 355 },
+    { "type": "wokwi-lcd1602", "id": "lcd1", "top": 135, "left": 440 },
+    { "type": "wokwi-relay-module", "id": "relay1", "top": 255, "left": 390 }
   ]
 }`,
-    code: `// Template 5: DHT22 + LCD 16x2 I2C + Kipas Relay
+    code: `// Template 6: DHT22 + LCD 16x2 I2C + Kipas Relay
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <DHT.h>
@@ -695,8 +1030,8 @@ void loop() {
         name: 'Arduino Uno R3',
         partNumber: 'ATmega328P',
         role: 'Pembaca ADC & Penghasil PWM',
-        x: 55,
-        y: 155,
+        x: 50,
+        y: 150,
         pins: [{ pin: 'A0', target: 'Output LDR' }, { pin: 'D9 (PWM)', target: 'Lampu LED' }],
         specs: 'ADC 10-bit (0–1023), PWM 8-bit (0–255).',
         functionSummary: 'Mengatur kecerahan lampu berdasarkan tingkat kegelapan sekitar.',
@@ -707,8 +1042,8 @@ void loop() {
         name: 'Sensor Cahaya LDR',
         partNumber: 'GL5528 Photoresistor',
         role: 'Sensor Intensitas Cahaya',
-        x: 345,
-        y: 72,
+        x: 380,
+        y: 65,
         pins: [{ pin: 'OUT', target: 'Pin A0 Arduino' }],
         specs: 'Hambatan berubah sesuai intensitas cahaya (lux).',
         functionSummary: 'Mengubah intensitas cahaya menjadi perubahan nilai tegangan analog.',
@@ -720,27 +1055,27 @@ void loop() {
         name: 'Lampu Jalan LED',
         partNumber: 'LED-WARM-WHITE',
         role: 'Aktuator Penerangan PWM',
-        x: 425,
-        y: 215,
+        x: 475,
+        y: 210,
         pins: [{ pin: 'Anoda (+)', target: 'D9 PWM' }, { pin: 'Katoda (-)', target: 'GND' }],
         specs: 'Dikendalikan via analogWrite(9, pwm).',
         functionSummary: 'Menyala terang saat malam hari dan padam saat siang.',
       },
     ],
     wires: [
-      { points: '195,292 195,318 372,318 372,128', color: '#eab308', label: 'A0 → LDR' },
-      { points: '171,163 171,140 441,140 441,215', color: '#f97316', label: 'D9 (PWM) → Lampu' },
+      { points: '218,313 218,340 408,340 408,122', color: '#eab308', label: 'A0 → LDR' },
+      { points: '182,159 182,135 491,135 491,266', color: '#f97316', label: 'D9 (PWM) → Lampu' },
     ],
     diagramJson: `{
   "version": 1,
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 155, "left": 55 },
-    { "type": "wokwi-photoresistor-sensor", "id": "ldr1", "top": 72, "left": 345 },
-    { "type": "wokwi-led", "id": "led1", "top": 215, "left": 425, "attrs": { "color": "yellow" } }
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 150, "left": 50 },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr1", "top": 65, "left": 380 },
+    { "type": "wokwi-led", "id": "led1", "top": 210, "left": 475, "attrs": { "color": "yellow" } }
   ]
 }`,
-    code: `// Template 6: Lampu Jalan Otomatis LDR + PWM
+    code: `// Template 7: Lampu Jalan Otomatis LDR + PWM
 const int LDR_PIN = A0, LAMP_PWM = 9;
 
 void setup() {
@@ -778,8 +1113,8 @@ void loop() {
         name: 'ESP32 DevKit V1',
         partNumber: 'ESP-WROOM-32 (Dual-Core)',
         role: 'Node IoT Wi-Fi & MQTT Client',
-        x: 65,
-        y: 120,
+        x: 70,
+        y: 115,
         pins: [{ pin: 'GPIO 4', target: 'DHT22 DATA' }, { pin: 'GPIO 26', target: 'Smart Relay IN' }],
         specs: 'Wi-Fi + BLE, logika 3.3V, 12-bit ADC.',
         functionSummary: 'Menghubungkan sensor & aktuator ke internet melalui broker MQTT.',
@@ -790,7 +1125,7 @@ void loop() {
         name: 'Sensor DHT22 (3.3V)',
         partNumber: 'AM2302',
         role: 'Sumber Data Telemetri',
-        x: 360,
+        x: 380,
         y: 65,
         pins: [{ pin: 'DATA', target: 'GPIO 4 ESP32' }],
         specs: 'Suplai 3.3V.',
@@ -802,27 +1137,27 @@ void loop() {
         name: 'Smart Relay Channel',
         partNumber: 'Relay 3.3V',
         role: 'Aktuator Remote Cloud',
-        x: 350,
-        y: 220,
+        x: 380,
+        y: 225,
         pins: [{ pin: 'IN', target: 'GPIO 26 ESP32' }],
         specs: 'Kendali dua arah via topik actuators/home/relay.',
         functionSummary: 'Menyalakan atau mematikan perangkat berdasarkan perintah MQTT.',
       },
     ],
     wires: [
-      { points: '235,165 315,165 315,105 360,105', color: '#06b6d4', label: 'GPIO 4 → DHT22' },
-      { points: '235,235 310,235 310,248 350,248', color: '#a855f7', label: 'GPIO 26 → Relay' },
+      { points: '240,160 330,160 330,105 380,105', color: '#06b6d4', label: 'GPIO 4 → DHT22' },
+      { points: '240,225 320,225 320,252 384,252', color: '#a855f7', label: 'GPIO 26 → Relay' },
     ],
     diagramJson: `{
   "version": 1,
   "editor": "permata-wokwi",
   "parts": [
-    { "type": "board-esp32-devkit-c-v4", "id": "esp32", "top": 120, "left": 65 },
-    { "type": "wokwi-dht22", "id": "dht1", "top": 65, "left": 360 },
-    { "type": "wokwi-relay-module", "id": "relay1", "top": 220, "left": 350 }
+    { "type": "board-esp32-devkit-c-v4", "id": "esp32", "top": 115, "left": 70 },
+    { "type": "wokwi-dht22", "id": "dht1", "top": 65, "left": 380 },
+    { "type": "wokwi-relay-module", "id": "relay1", "top": 225, "left": 380 }
   ]
 }`,
-    code: `// Template 7: ESP32 Smart Home IoT + MQTT Telemetry
+    code: `// Template 8: ESP32 Smart Home IoT + MQTT Telemetry
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <DHT.h>
