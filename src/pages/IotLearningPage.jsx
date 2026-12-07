@@ -917,8 +917,8 @@ export default function IotLearningPage() {
   // Seamless IDE File Tab: Border-bottom dihapus total pada tab aktif (menggunakan background menyambung penuh ke bawah, tidak terpotong overflow!)
   const getIdeTabClass = (isActive) =>
     isActive
-      ? 'px-3.5 py-2 rounded-t-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 bg-white dark:bg-[#1a1b20] text-slate-900 dark:text-white border-t border-x border-slate-200 dark:border-[#32343d] cursor-pointer'
-      : 'px-3.5 py-2 rounded-t-lg text-xs font-medium flex items-center gap-1.5 shrink-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer';
+      ? 'px-3.5 py-2 rounded-t-md text-xs font-semibold flex items-center gap-1.5 shrink-0 bg-white dark:bg-[#1a1b20] text-slate-900 dark:text-white border-t border-x border-slate-200 dark:border-[#32343d] cursor-pointer'
+      : 'px-3.5 py-2 rounded-t-md text-xs font-medium flex items-center gap-1.5 shrink-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer';
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#faf8f6] dark:bg-[#1e1e22] text-slate-900 dark:text-slate-100 transition-colors">
