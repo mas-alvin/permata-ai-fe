@@ -425,6 +425,20 @@ export default function IotLearningPage() {
     setSelectedComponent(diyComponents[0]);
   };
 
+  const handleUpdateResistorOhms = (compId, rawOhms) => {
+    const clean = String(rawOhms || '').trim();
+    setDiyComponents((prev) =>
+      prev.map((c) => {
+        if (c.id !== compId) return c;
+        const nextName = `Resistor ${clean || '220'}Ω`;
+        return { ...c, ohms: clean, name: nextName };
+      })
+    );
+    setSelectedComponent((prev) =>
+      prev?.id === compId ? { ...prev, ohms: clean, name: `Resistor ${clean || '220'}Ω` } : prev
+    );
+  };
+
   const handleResetSim = () => {
     setSimState(buildInitialSimState(template));
     setSerialLogs([`[Reset] ${template.boardName} di-reset ulang.`]);
@@ -1100,9 +1114,45 @@ export default function IotLearningPage() {
 
               {diyMode && (
                 <div className="space-y-1.5 text-xs">
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                    Komponen: <strong>{diyComponents.length}</strong> • Kabel: <strong>{diyWires.length}</strong>
-                  </p>
+                  {selectedComponent?.type === 'resistor' ? (
+                    <div className="p-2 rounded bg-slate-100 dark:bg-[#23242c] border border-slate-200 dark:border-[#343642] space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-800 dark:text-slate-100">
+                          Ubah Resistansi (Ω):
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={selectedComponent.ohms ?? '220'}
+                            onChange={(e) => handleUpdateResistorOhms(selectedComponent.id, e.target.value)}
+                            className="w-20 px-2 py-0.5 rounded bg-white dark:bg-[#14151a] border border-slate-300 dark:border-[#3c3e48] font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+                            placeholder="220"
+                          />
+                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Ω</span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {['100', '210', '220', '330', '470', '1k', '10k'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => handleUpdateResistorOhms(selectedComponent.id, preset)}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer border ${
+                              String(selectedComponent.ohms ?? '220') === preset
+                                ? 'bg-amber-600 text-white border-amber-500'
+                                : 'bg-white dark:bg-[#1b1c22] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#383a44]'
+                            }`}
+                          >
+                            {preset}Ω
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Komponen: <strong>{diyComponents.length}</strong> • Kabel: <strong>{diyWires.length}</strong>
+                    </p>
+                  )}
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"

@@ -207,6 +207,51 @@ export function IotSvgDefs() {
   );
 }
 
+function parseOhmsValue(raw) {
+  if (typeof raw === 'number' && !Number.isNaN(raw)) return Math.max(1, raw);
+  const str = String(raw || '220').trim().toLowerCase();
+  if (str.endsWith('m')) return Math.max(1, parseFloat(str) * 1000000 || 220);
+  if (str.endsWith('k')) return Math.max(1, parseFloat(str) * 1000 || 220);
+  const num = parseFloat(str);
+  return Number.isNaN(num) || num <= 0 ? 220 : num;
+}
+
+const EIA_DIGIT_COLORS = [
+  '#09090b', // 0 Black
+  '#78350f', // 1 Brown
+  '#dc2626', // 2 Red
+  '#f97316', // 3 Orange
+  '#eab308', // 4 Yellow
+  '#16a34a', // 5 Green
+  '#2563eb', // 6 Blue
+  '#7c3aed', // 7 Violet
+  '#64748b', // 8 Gray
+  '#f8fafc', // 9 White
+];
+
+function getResistorAppearance(ohmsRaw) {
+  const val = parseOhmsValue(ohmsRaw);
+  const exp = val >= 10 ? Math.max(0, Math.floor(Math.log10(val)) - 1) : 0;
+  const sig = Math.round(val / Math.pow(10, exp));
+  const d1 = Math.min(9, Math.max(0, Math.floor(sig / 10)));
+  const d2 = Math.min(9, Math.max(0, sig % 10));
+  const multIdx = Math.min(7, Math.max(0, exp));
+
+  let displayLabel = `${Math.round(val)}Ω`;
+  if (val >= 1000000) displayLabel = `${Number((val / 1000000).toFixed(2))}MΩ`;
+  else if (val >= 1000) displayLabel = `${Number((val / 1000).toFixed(2))}kΩ`;
+
+  return {
+    bands: [
+      EIA_DIGIT_COLORS[d1] || '#dc2626',
+      EIA_DIGIT_COLORS[d2] || '#dc2626',
+      EIA_DIGIT_COLORS[multIdx] || '#78350f',
+      '#eab308', // Gold ±5%
+    ],
+    displayLabel,
+  };
+}
+
 const SEG_MAP = {
   '0': ['a', 'b', 'c', 'd', 'e', 'f'],
   '1': ['b', 'c'],
@@ -691,15 +736,15 @@ export function renderComponent3D(comp, simState = {}, handlers = {}) {
     }
 
     case 'resistor': {
-      const is10k = comp.ohms === '10k' || comp.name?.includes('10k');
-      const bands = is10k
-        ? ['#78350f', '#09090b', '#f97316', '#eab308']
-        : ['#dc2626', '#dc2626', '#78350f', '#eab308'];
+      const ohmsVal = comp.ohms ?? (comp.name?.includes('10k') ? '10k' : '220');
+      const { bands, displayLabel } = getResistorAppearance(ohmsVal);
       return (
         <g filter="url(#part-shadow-3d)">
-          {/* Metallic Tinned Copper Leads */}
-          <line x1="0" y1="14" x2="14" y2="14" stroke="url(#metal-silver)" strokeWidth="2.8" strokeLinecap="round" />
-          <line x1="60" y1="14" x2="74" y2="14" stroke="url(#metal-silver)" strokeWidth="2.8" strokeLinecap="round" />
+          {/* Metallic Tinned Copper Leads (Non-zero rect height avoids SVG 0-height gradient bug) */}
+          <rect x="0" y="12.6" width="15" height="2.8" rx="1" fill="#94a3b8" stroke="#475569" strokeWidth="0.35" />
+          <line x1="0.5" y1="13.4" x2="14" y2="13.4" stroke="#f8fafc" strokeWidth="0.8" opacity="0.85" />
+          <rect x="59" y="12.6" width="15" height="2.8" rx="1" fill="#94a3b8" stroke="#475569" strokeWidth="0.35" />
+          <line x1="60" y1="13.4" x2="73.5" y2="13.4" stroke="#f8fafc" strokeWidth="0.8" opacity="0.85" />
           {/* Ambient Occlusion Metal Collars at Ceramic Ends */}
           <rect x="12.5" y="11" width="2.5" height="6" rx="1" fill="#64748b" />
           <rect x="59" y="11" width="2.5" height="6" rx="1" fill="#64748b" />
@@ -710,15 +755,15 @@ export function renderComponent3D(comp, simState = {}, handlers = {}) {
             stroke="#78350f"
             strokeWidth="0.6"
           />
-          {/* Curved Glossy Color Bands */}
-          <rect x="18" y="6" width="3.8" height="16" rx="1" fill={bands[0]} opacity="0.92" />
-          <rect x="27" y="7.8" width="3.8" height="12.4" rx="0.6" fill={bands[1]} opacity="0.92" />
-          <rect x="35.5" y="7.8" width="3.8" height="12.4" rx="0.6" fill={bands[2]} opacity="0.92" />
-          <rect x="51.5" y="6" width="3.4" height="16" rx="1" fill={bands[3]} opacity="0.92" />
+          {/* Dynamic EIA Color Bands */}
+          <rect x="18" y="6" width="3.8" height="16" rx="1" fill={bands[0]} opacity="0.95" />
+          <rect x="27" y="7.8" width="3.8" height="12.4" rx="0.6" fill={bands[1]} opacity="0.95" />
+          <rect x="35.5" y="7.8" width="3.8" height="12.4" rx="0.6" fill={bands[2]} opacity="0.95" />
+          <rect x="51.5" y="6" width="3.4" height="16" rx="1" fill={bands[3]} opacity="0.95" />
           {/* Glossy Cylindrical Upper Sheen */}
           <path d="M 16 9 H 58" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.45" />
           <text x="37" y="34" textAnchor="middle" fontSize="8" fontWeight="bold" className="fill-slate-700 dark:fill-slate-300">
-            {is10k ? 'Resistor 10kΩ' : 'Resistor 220Ω'}
+            Resistor {displayLabel}
           </text>
         </g>
       );
@@ -731,9 +776,9 @@ export function renderComponent3D(comp, simState = {}, handlers = {}) {
       );
       return (
         <g filter="url(#part-shadow-3d)">
-          <path d="M 18 35 L 14 48 V 58" fill="none" stroke="url(#metal-silver)" strokeWidth="2.4" strokeLinecap="round" />
-          <line x1="26" y1="35" x2="26" y2="58" stroke="url(#metal-silver)" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M 34 35 L 38 48 V 58" fill="none" stroke="url(#metal-silver)" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M 18 35 L 14 48 V 58" fill="none" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" />
+          <rect x="24.8" y="35" width="2.4" height="23" rx="1" fill="#cbd5e1" stroke="#64748b" strokeWidth="0.3" />
+          <path d="M 34 35 L 38 48 V 58" fill="none" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" />
           {conducting && (
             <circle cx="26" cy="22" r="24" fill="url(#led-halo-green)" opacity="0.6" />
           )}
@@ -961,8 +1006,8 @@ export function renderComponent3D(comp, simState = {}, handlers = {}) {
       const active = !!simState.buzzerOn;
       return (
         <g filter="url(#part-shadow-3d)">
-          <line x1="18" y1="54" x2="18" y2="62" stroke="url(#metal-silver)" strokeWidth="2.4" />
-          <line x1="34" y1="54" x2="34" y2="62" stroke="url(#metal-silver)" strokeWidth="2.4" />
+          <rect x="16.8" y="54" width="2.4" height="8" rx="1" fill="#cbd5e1" stroke="#64748b" strokeWidth="0.3" />
+          <rect x="32.8" y="54" width="2.4" height="8" rx="1" fill="#cbd5e1" stroke="#64748b" strokeWidth="0.3" />
           <ellipse cx="28" cy="31" rx="26" ry="25" fill="#050507" />
           <circle cx="28" cy="28" r="26" fill="url(#pcb-black-3d)" stroke="#3f3f46" strokeWidth="1.6" />
           <circle cx="28" cy="28" r="20" fill="#18191f" stroke="#52525b" strokeWidth="0.8" />

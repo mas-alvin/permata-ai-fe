@@ -27,27 +27,65 @@ const VIEW_W = 680;
 const VIEW_H = 395;
 
 /**
- * Menghitung polyline orthogonal melewati daftar titik [start, ...waypoints, end].
+ * Memastikan titik kursor terkunci presisi pada sumbu X atau Y dari titik sebelumnya.
+ */
+function snapOrthogonalPoint(anchor, rawPt) {
+  if (!anchor) return { x: Math.round(rawPt.x / 2) * 2, y: Math.round(rawPt.y / 2) * 2 };
+  const rx = Math.round(rawPt.x / 2) * 2;
+  const ry = Math.round(rawPt.y / 2) * 2;
+  const ax = Math.round(anchor.x);
+  const ay = Math.round(anchor.y);
+  const dx = Math.abs(rx - ax);
+  const dy = Math.abs(ry - ay);
+  if (dy >= dx) {
+    return { x: ax, y: ry };
+  }
+  return { x: rx, y: ay };
+}
+
+/**
+ * Menghitung polyline orthogonal 90 derajat presisi dan menyederhanakan titik segaris.
  */
 export function buildOrthogonalPolyline(pts) {
   if (!pts || pts.length === 0) return '';
-  const out = [{ x: Math.round(pts[0].x), y: Math.round(pts[0].y) }];
+  const raw = [{ x: Math.round(pts[0].x), y: Math.round(pts[0].y) }];
+
   for (let i = 1; i < pts.length; i++) {
-    const prev = out[out.length - 1];
+    const prev = raw[raw.length - 1];
     const curr = { x: Math.round(pts[i].x), y: Math.round(pts[i].y) };
+    if (prev.x === curr.x && prev.y === curr.y) continue;
+
     if (prev.x !== curr.x && prev.y !== curr.y) {
-      // Belok orthogonal: jika jarak vertikal lebih dominan belok di X dulu, atau sebaliknya agar natural mengikuti tarikan user
+      const prevPrev = raw.length >= 2 ? raw[raw.length - 2] : null;
       const dx = Math.abs(curr.x - prev.x);
       const dy = Math.abs(curr.y - prev.y);
-      if (i === 1 && dy >= dx) {
-        out.push({ x: prev.x, y: curr.y });
+      // Ikuti kelanjutan sumbu tegak lurus dari segmen sebelumnya agar tidak berbalik arah / zig-zag
+      if (prevPrev && prevPrev.x === prev.x) {
+        raw.push({ x: curr.x, y: prev.y });
+      } else if (prevPrev && prevPrev.y === prev.y) {
+        raw.push({ x: prev.x, y: curr.y });
+      } else if (dy >= dx) {
+        raw.push({ x: prev.x, y: curr.y });
       } else {
-        out.push({ x: curr.x, y: prev.y });
+        raw.push({ x: curr.x, y: prev.y });
       }
     }
-    out.push(curr);
+    raw.push(curr);
   }
-  return out.map((p) => `${p.x},${p.y}`).join(' ');
+
+  // Bersihkan titik tengah yang segaris (collinear) agar sudut 100% mulus 90°
+  const clean = [];
+  for (const p of raw) {
+    if (clean.length >= 2) {
+      const a = clean[clean.length - 2];
+      const b = clean[clean.length - 1];
+      if ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)) {
+        clean.pop();
+      }
+    }
+    clean.push(p);
+  }
+  return clean.map((p) => `${p.x},${p.y}`).join(' ');
 }
 
 export default function IotSimulatorCanvas({
@@ -141,14 +179,12 @@ export default function IotSimulatorCanvas({
     }
     if (e.button !== 0) return;
 
-    // Jika sedang menarik kabel (pendingPin aktif), klik di area kosong akan menjatuhkan titik belok (waypoint)!
+    // Jika sedang menarik kabel (pendingPin aktif), klik di area kosong akan menjatuhkan titik belok 90° presisi!
     if (diyMode && pendingPin) {
       const worldPt = screenToWorld(e.clientX, e.clientY);
-      // Snap lembut ke kelipatan 2px agar garis orthogonal sangat rapi
-      onAddWireWaypoint?.({
-        x: Math.round(worldPt.x / 2) * 2,
-        y: Math.round(worldPt.y / 2) * 2,
-      });
+      const lastAnchor = wireWaypoints.length > 0 ? wireWaypoints[wireWaypoints.length - 1] : pendingPin;
+      const snapped = snapOrthogonalPoint(lastAnchor, worldPt);
+      onAddWireWaypoint?.(snapped);
       return;
     }
 
@@ -165,10 +201,8 @@ export default function IotSimulatorCanvas({
   const handleSvgMouseMove = (e) => {
     if (diyMode && pendingPin) {
       const worldPt = screenToWorld(e.clientX, e.clientY);
-      setCursorWorld({
-        x: Math.round(worldPt.x / 2) * 2,
-        y: Math.round(worldPt.y / 2) * 2,
-      });
+      const lastAnchor = wireWaypoints.length > 0 ? wireWaypoints[wireWaypoints.length - 1] : pendingPin;
+      setCursorWorld(snapOrthogonalPoint(lastAnchor, worldPt));
     }
 
     if (draggingComp && diyMode) {
@@ -476,7 +510,66 @@ export default function IotSimulatorCanvas({
         <rect width={VIEW_W} height={VIEW_H} fill="url(#wokwi-grid-dark)" className="hidden dark:block" />
 
         <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
-          {/* Orthogonal Jumper Wires */}
+          {/* 3D Interactive Components (Dirender dulu agar kabel menancap rapi di atas header pin!) */}
+          {template.components.map((comp) => {
+            const isSelected = selectedComponentId === comp.id;
+            const boxW = comp.type === 'board' ? 256 : comp.type === 'lcd1602' ? 196 : 134;
+            const boxH = comp.type === 'board' ? 186 : comp.type === 'oled' ? 108 : 96;
+            return (
+              <g
+                key={comp.id}
+                transform={`translate(${comp.x}, ${comp.y})`}
+                onMouseDown={(e) => {
+                  if (diyMode && !wiringMode && !pendingPin && e.button === 0) {
+                    e.stopPropagation();
+                    const pos = screenToWorld(e.clientX, e.clientY);
+                    setDraggingComp({
+                      id: comp.id,
+                      offsetX: pos.x - comp.x,
+                      offsetY: pos.y - comp.y,
+                    });
+                  }
+                }}
+                onClick={(e) => {
+                  if (pendingPin) return;
+                  e.stopPropagation();
+                  onSelectComponent?.(comp);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (pendingPin) {
+                    onCancelPendingWire?.();
+                    return;
+                  }
+                  onSelectComponent?.(comp);
+                  onComponentContextMenu?.(e, comp);
+                }}
+                className={diyMode && !wiringMode && !pendingPin ? 'cursor-move' : 'cursor-context-menu'}
+              >
+                {isSelected && (
+                  <rect
+                    x="-7"
+                    y="-7"
+                    width={boxW}
+                    height={boxH}
+                    rx="3"
+                    fill="rgba(59, 130, 246, 0.08)"
+                    stroke="#3b82f6"
+                    strokeWidth="1.2"
+                    strokeDasharray="4 3"
+                  />
+                )}
+                {renderComponent3D(comp, simState, {
+                  onToggleButton: pendingPin ? undefined : onToggleButton,
+                  onRotateEncoder: pendingPin ? undefined : onRotateEncoder,
+                  onChangePotentiometer: pendingPin ? undefined : onChangePotentiometer,
+                })}
+              </g>
+            );
+          })}
+
+          {/* Orthogonal Jumper Wires (Di atas komponen/board PCB seperti kabel sungguhan) */}
           {(template.wires || []).map((wire, idx) => {
             const isWireSel = diyMode && selectedWireIndex === idx;
             return (
@@ -542,65 +635,6 @@ export default function IotSimulatorCanvas({
               ))}
             </g>
           )}
-
-          {/* 3D Interactive Components */}
-          {template.components.map((comp) => {
-            const isSelected = selectedComponentId === comp.id;
-            const boxW = comp.type === 'board' ? 256 : comp.type === 'lcd1602' ? 196 : 134;
-            const boxH = comp.type === 'board' ? 186 : comp.type === 'oled' ? 108 : 96;
-            return (
-              <g
-                key={comp.id}
-                transform={`translate(${comp.x}, ${comp.y})`}
-                onMouseDown={(e) => {
-                  if (diyMode && !wiringMode && !pendingPin && e.button === 0) {
-                    e.stopPropagation();
-                    const pos = screenToWorld(e.clientX, e.clientY);
-                    setDraggingComp({
-                      id: comp.id,
-                      offsetX: pos.x - comp.x,
-                      offsetY: pos.y - comp.y,
-                    });
-                  }
-                }}
-                onClick={(e) => {
-                  if (pendingPin) return; // biarkan event jatuh ke klik belok waypoint di canvas jika user klik bukan pin!
-                  e.stopPropagation();
-                  onSelectComponent?.(comp);
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (pendingPin) {
-                    onCancelPendingWire?.();
-                    return;
-                  }
-                  onSelectComponent?.(comp);
-                  onComponentContextMenu?.(e, comp);
-                }}
-                className={diyMode && !wiringMode && !pendingPin ? 'cursor-move' : 'cursor-context-menu'}
-              >
-                {isSelected && (
-                  <rect
-                    x="-7"
-                    y="-7"
-                    width={boxW}
-                    height={boxH}
-                    rx="3"
-                    fill="rgba(59, 130, 246, 0.08)"
-                    stroke="#3b82f6"
-                    strokeWidth="1.2"
-                    strokeDasharray="4 3"
-                  />
-                )}
-                {renderComponent3D(comp, simState, {
-                  onToggleButton: pendingPin ? undefined : onToggleButton,
-                  onRotateEncoder: pendingPin ? undefined : onRotateEncoder,
-                  onChangePotentiometer: pendingPin ? undefined : onChangePotentiometer,
-                })}
-              </g>
-            );
-          })}
 
           {/* Interactive Clickable Pin Hotspots (Rendered ON TOP with Hitbox Guard) */}
           {diyMode &&
