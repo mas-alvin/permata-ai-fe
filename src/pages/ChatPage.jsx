@@ -359,7 +359,11 @@ export default function ChatPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    // Jika user baru membuat chat dan sedang streaming pesan pertama,
+    // jangan tampilkan layar "Memuat..." agar ChatInputActive & MessageList tidak unmount.
+    if (!hasOptimisticRef.current) {
+      setLoading(true);
+    }
     setError(null);
 
     conversationService
@@ -492,23 +496,26 @@ export default function ChatPage() {
         ({ fullContent: streamedText, quota }) => {
           const fullContent = streamedText || partialContentRef.current;
           dispatch(endStream());
-          dispatch(
-            commitStreamedMessage({
-              conversationId: guestConvId,
-              message: {
-                id: Date.now() + 1,
-                role: 'assistant',
-                content: fullContent,
-                created_at: new Date().toISOString(),
-              },
-            })
-          );
+          if (fullContent && fullContent.trim()) {
+            dispatch(
+              commitStreamedMessage({
+                conversationId: guestConvId,
+                message: {
+                  id: Date.now() + 1,
+                  role: 'assistant',
+                  content: fullContent,
+                  created_at: new Date().toISOString(),
+                },
+              })
+            );
+          }
           // Kuota harian tamu habis → arahkan ke login untuk lanjut.
           if (quota && typeof quota.remaining === 'number' && quota.remaining === 0) {
             setError('Batas harian tamu tercapai. Masuk dengan akun untuk melanjutkan.');
           }
         },
         (err) => {
+          hasOptimisticRef.current = false;
           dispatch(endStream());
           setError(err?.message || 'Terjadi kesalahan saat streaming.');
         },
@@ -560,17 +567,19 @@ export default function ChatPage() {
           const fullContent = streamedText || partialContentRef.current;
           dispatch(endStream());
           setRagSources(sources || []);
-          dispatch(
-            commitStreamedMessage({
-              conversationId,
-              message: {
-                id: Date.now() + 1,
-                role: 'assistant',
-                content: fullContent,
-                created_at: new Date().toISOString(),
-              },
-            })
-          );
+          if (fullContent && fullContent.trim()) {
+            dispatch(
+              commitStreamedMessage({
+                conversationId,
+                message: {
+                  id: Date.now() + 1,
+                  role: 'assistant',
+                  content: fullContent,
+                  created_at: new Date().toISOString(),
+                },
+              })
+            );
+          }
           if (typeof creditsRemaining === 'number') {
             dispatch(setCredits(creditsRemaining));
           } else if (typeof creditsDeducted === 'number' && creditsDeducted > 0) {
@@ -581,6 +590,7 @@ export default function ChatPage() {
           syncMessagesFromServer(conversationId);
         },
         (err) => {
+          hasOptimisticRef.current = false;
           dispatch(endStream());
           setError(err?.message || 'Terjadi kesalahan saat streaming.');
         },
@@ -675,8 +685,8 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex-1 flex gap-2.5 overflow-hidden relative min-w-0 h-full">
-      <main className="flex-1 sm:rounded-2xl border-0 sm:border border-white/80 dark:border-[#2a222c] shadow-soft flex flex-col justify-between overflow-hidden relative min-w-0 h-full transition-colors bg-white/70 dark:bg-[#120f14]/80">
+    <div className="flex-1 flex gap-0 overflow-hidden relative min-w-0 h-full">
+      <main className="flex-1 rounded-none border-0 flex flex-col justify-between overflow-hidden relative min-w-0 h-full transition-colors bg-white/75 dark:bg-[#120f14]/85">
         {/* Background shader: hanya muncul saat chat baru (kosong), hilang saat chat aktif */}
         {isNewChat && !hasMessages && <ShaderBackground />}
         
@@ -721,7 +731,7 @@ export default function ChatPage() {
                   {isExporting ? (
                     <span className="material-symbols-outlined text-[14px] animate-spin text-amber-600">progress_activity</span>
                   ) : (
-                    <FileDown className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                    <FileDown className="w-3.5 h-3.5 text-slate-700 dark:text-slate-100" />
                   )}
                   <span>Ekspor</span>
                 </button>
@@ -793,6 +803,7 @@ export default function ChatPage() {
                 onReply={handleReply}
                 isStreaming={isStreaming}
                 partialContent={partialContent}
+                isResearch={!!ragConfig.ragEnabled}
               />
 
               {ragSources.length > 0 && (

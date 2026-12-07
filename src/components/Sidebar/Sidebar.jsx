@@ -134,14 +134,14 @@ export default function Sidebar({ isOpen, onToggle, onClose }) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed sm:static inset-y-0 left-0 z-40 sm:z-20 flex h-full transition-[width,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)] p-2 sm:p-0 shrink-0 select-none ${
+        className={`fixed sm:static inset-y-0 left-0 z-40 sm:z-20 flex h-full transition-[width,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)] p-0 shrink-0 select-none ${
           isOpen
             ? 'w-[275px] translate-x-0'
             : 'w-[275px] -translate-x-full sm:translate-x-0 sm:w-[68px]'
         }`}
       >
         <div
-          className="bg-white/95 dark:bg-[#141116]/95 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-[#2a222c] shadow-soft flex flex-col justify-between shrink-0 h-full w-full relative overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]"
+          className="bg-white/95 dark:bg-[#141116]/95 backdrop-blur-md rounded-none border-r border-slate-200/80 dark:border-[#2a222c] flex flex-col justify-between shrink-0 h-full w-full relative overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]"
         >
           {/* ==============================================================
              EXPANDED SIDEBAR VIEW (Ketika sidebar terbuka penuh)

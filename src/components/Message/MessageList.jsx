@@ -3,7 +3,7 @@ import MessageBubble from './MessageBubble';
 import MarkdownRenderer from './MarkdownRenderer';
 import TypingIndicator from '../Typing/TypingIndicator';
 
-export default function MessageList({ messages, onEdit, onRegenerate, onDelete, onReply, isStreaming, partialContent }) {
+export default function MessageList({ messages, onEdit, onRegenerate, onDelete, onReply, isStreaming, partialContent, isResearch = false }) {
   const endRef = useRef(null);
   const containerRef = useRef(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
@@ -78,7 +78,7 @@ export default function MessageList({ messages, onEdit, onRegenerate, onDelete, 
         {/* Loading indicator while waiting for first chunk */}
         {isStreaming && !partialContent && (
           <div className="flex justify-start py-1">
-            <TypingIndicator />
+            <TypingIndicator isResearch={isResearch} />
           </div>
         )}
 

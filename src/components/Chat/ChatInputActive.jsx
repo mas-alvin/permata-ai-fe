@@ -85,23 +85,31 @@ export default function ChatInputActive({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [plusMenuOpen]);
 
-  const handleTranscript = useCallback((transcript, isFinal) => {
-    setInput((prev) => {
-      const base = prev.replace(/\s*$/, '');
-      if (isFinal) {
-        return base ? `${base} ${transcript}` : transcript;
-      }
-      return base ? `${base} ${transcript}` : transcript;
-    });
+  const baseInputBeforeVoiceRef = useRef('');
+
+  const handleTranscript = useCallback((finalText, interimText) => {
+    const merged = [baseInputBeforeVoiceRef.current, finalText, interimText]
+      .filter((part) => part && part.trim() !== '')
+      .join(' ');
+    setInput(merged);
   }, []);
 
-  const { listening, error: voiceError, supported: voiceSupported, start: startListening, stop: stopListening } =
-    useSpeechRecognition({ lang: 'id-ID', onTranscript: handleTranscript });
+  const {
+    listening,
+    transcribing,
+    error: voiceError,
+    supported: voiceSupported,
+    engine: voiceEngine,
+    setEngine: setVoiceEngine,
+    start: startListening,
+    stop: stopListening,
+  } = useSpeechRecognition({ lang: 'id-ID', defaultEngine: 'browser', onTranscript: handleTranscript });
 
   const handleMicClick = () => {
     if (listening) {
       stopListening();
     } else {
+      baseInputBeforeVoiceRef.current = input.trim();
       startListening();
     }
   };
@@ -257,11 +265,51 @@ export default function ChatInputActive({
         </div>
       )}
 
-      {/* Input Box Container - Border only appears when credits are depleted */}
+      {/* Voice status / error indicator */}
+      {(listening || transcribing || voiceError) && (
+        <div className="px-1">
+          <div className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs border ${
+            voiceError
+              ? 'bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400'
+              : 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
+          }`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${
+                voiceError ? 'bg-red-500' : 'bg-red-500 animate-pulse'
+              }`} />
+              <span className="truncate font-medium">
+                {voiceError
+                  ? voiceError
+                  : transcribing
+                  ? 'Mengubah suara menjadi teks (AI Whisper)...'
+                  : voiceEngine === 'whisper'
+                  ? 'Merekam suara (AI Whisper) — klik tombol mic lagi jika selesai...'
+                  : 'Mendengarkan suara (Indonesia)...'}
+              </span>
+            </div>
+            {!voiceError && !transcribing && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = voiceEngine === 'whisper' ? 'browser' : 'whisper';
+                  if (listening) stopListening();
+                  setVoiceEngine(next);
+                }}
+                className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/70 dark:bg-black/25 hover:bg-white dark:hover:bg-black/40 transition-colors shrink-0 cursor-pointer"
+                title="Ganti mesin pengenalan suara"
+              >
+                {voiceEngine === 'whisper' ? 'Mode: AI Whisper' : 'Mode: Live Browser'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Input Box Container — subtle border divider + slightly brighter background */}
       <div className={
         outOfCredits
           ? 'rounded-2xl p-[1.5px] bg-gradient-to-r from-amber-500/40 via-[#800020]/40 to-amber-600/40 dark:from-amber-500/50 dark:via-[#990026]/50 dark:to-amber-500/50 shadow-glow'
-          : 'rounded-2xl bg-white dark:bg-[#141116] shadow-sm'
+          : 'rounded-2xl border border-slate-200/80 dark:border-white/[0.11] focus-within:border-slate-300 dark:focus-within:border-white/20 bg-white dark:bg-[#231d29] shadow-sm transition-colors'
       }>
         <div className={outOfCredits ? 'rounded-[15px] bg-trial-banner' : ''}>
           
@@ -283,8 +331,8 @@ export default function ChatInputActive({
             </div>
           )}
 
-          {/* White Chat Input Box */}
-          <div className={`bg-white dark:bg-[#181818] ${outOfCredits ? 'rounded-b-[14px]' : 'rounded-2xl'} px-3 sm:px-3.5 pt-2.5 pb-2.5 flex flex-col gap-2`}>
+          {/* Active Chat Input Box */}
+          <div className={`bg-white dark:bg-[#231d29] ${outOfCredits ? 'rounded-b-[14px]' : 'rounded-2xl'} px-3 sm:px-3.5 pt-2.5 pb-2.5 flex flex-col gap-2`}>
             <textarea
               ref={textareaRef}
               rows="1"
@@ -466,15 +514,23 @@ export default function ChatInputActive({
                 <button
                   type="button"
                   onClick={handleMicClick}
-                  disabled={sendDisabled || !voiceSupported}
-                  className={`w-8 h-8 py-1 px-2 sm:px-2.5 rounded-full border border-slate-200/80 dark:border-[#2a222c] font-medium text-[11px] flex items-center gap-1 transition-colors cursor-pointer ${
+                  disabled={sendDisabled || transcribing || !voiceSupported}
+                  title={
+                    transcribing
+                      ? 'Memproses audio...'
+                      : listening
+                      ? 'Hentikan rekaman suara'
+                      : `Voice input (${voiceEngine === 'whisper' ? 'AI Whisper' : 'Live Browser'})`
+                  }
+                  className={`w-8 h-8 py-1 px-2 sm:px-2.5 rounded-full border font-medium text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     listening
-                      ? 'bg-red-50 text-red-600 animate-pulse border-red-200'
-                      : 'bg-slate-50 dark:bg-[#1c1720] hover:bg-slate-100 dark:hover:bg-[#251e2a] text-slate-700 dark:text-slate-300'
+                      ? 'bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 animate-pulse border-red-300 dark:border-red-700'
+                      : transcribing
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700 animate-pulse'
+                      : 'bg-slate-50 dark:bg-[#2a2331] hover:bg-slate-100 dark:hover:bg-[#342c3c] border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  <AudioLines className="w-3 h-3 text-slate-600 dark:text-slate-400" />
-                  {/* <span className="hidden xs:inline">Voice</span> */}
+                  <AudioLines className={`w-3.5 h-3.5 ${listening ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`} />
                 </button>
 
                 {/* Tombol Kirim / Berhenti dengan Solid Background */}

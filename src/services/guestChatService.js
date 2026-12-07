@@ -50,6 +50,8 @@ async function consumeSseStream(response, onChunk, onDone, onError) {
   let buffer = '';
   let accumulatedContent = '';
   let quota = null;
+  let hasErrored = false;
+  let sawDoneEvent = false;
 
   const flushParts = (parts) => {
     for (const part of parts) {
@@ -70,11 +72,13 @@ async function consumeSseStream(response, onChunk, onDone, onError) {
         accumulatedContent += json.content;
         onChunk(json.content);
       }
-      if (json.error) {
-        onError(new Error(json.error));
+      if (json.error !== undefined) {
+        hasErrored = true;
+        onError(new Error(json.error || 'Terjadi kesalahan saat memproses respon AI.'));
         return;
       }
       if (json.done) {
+        sawDoneEvent = true;
         if (json.quota) {
           quota = json.quota;
         }
@@ -90,10 +94,17 @@ async function consumeSseStream(response, onChunk, onDone, onError) {
     const parts = buffer.split('\n\n');
     buffer = parts.pop();
     flushParts(parts);
+    if (hasErrored) return;
   }
 
   if (buffer.trim()) {
     flushParts([buffer]);
+    if (hasErrored) return;
+  }
+
+  if (!accumulatedContent && !sawDoneEvent) {
+    onError(new Error('Koneksi streaming terputus sebelum AI selesai merespons. Silakan coba lagi.'));
+    return;
   }
 
   onDone({ fullContent: accumulatedContent, quota });

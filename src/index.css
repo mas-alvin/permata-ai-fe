@@ -374,4 +374,27 @@
   .animate-spin-slow {
     animation: spinSlow 8s linear infinite;
   }
+
+  @keyframes typingDot {
+    0%, 60%, 100% {
+      transform: translateY(0) scale(0.9);
+      opacity: 0.45;
+    }
+    30% {
+      transform: translateY(-5px) scale(1.1);
+      opacity: 1;
+    }
+  }
+
+  .animate-typing-dot-1 {
+    animation: typingDot 1.3s ease-in-out infinite 0s;
+  }
+
+  .animate-typing-dot-2 {
+    animation: typingDot 1.3s ease-in-out infinite 0.18s;
+  }
+
+  .animate-typing-dot-3 {
+    animation: typingDot 1.3s ease-in-out infinite 0.36s;
+  }
 }
