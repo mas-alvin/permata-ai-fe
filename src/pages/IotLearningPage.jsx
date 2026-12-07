@@ -16,6 +16,9 @@ import {
   Volume2,
   Wrench,
   Trash2,
+  Save,
+  RotateCcw,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   IOT_TEMPLATES,
@@ -23,6 +26,7 @@ import {
   UNO_PIN_ANCHORS,
   ESP32_PIN_ANCHORS,
 } from '../data/iotTemplates';
+import { listIotProjects, saveIotProject, deleteIotProject } from '../services/iotService';
 import IotSimulatorCanvas, { buildOrthogonalPolyline } from '../components/Iot/IotSimulatorCanvas';
 import IotCodePanel from '../components/Iot/IotCodePanel';
 import IotContextMenu from '../components/Iot/IotContextMenu';
@@ -214,7 +218,10 @@ export default function IotLearningPage() {
   const [diyMode, setDiyMode] = useState(false);
   const [activeTemplateId, setActiveTemplateId] = useState(IOT_TEMPLATES[0].id);
 
-  // DIY Sandbox states
+  // Per-template saved edits (hydrated from Database!)
+  const [presetOverrides, setPresetOverrides] = useState({});
+
+  // DIY Sandbox states (hydrated from Database!)
   const [diyComponents, setDiyComponents] = useState([DEFAULT_DIY_BOARD]);
   const [diyWires, setDiyWires] = useState([]);
   const [diyCode, setDiyCode] = useState(DEFAULT_DIY_CODE);
@@ -224,10 +231,26 @@ export default function IotLearningPage() {
   const [wireWaypoints, setWireWaypoints] = useState([]);
   const [selectedWireIndex, setSelectedWireIndex] = useState(null);
 
-  const activePreset = useMemo(
+  // DB Persistence indicator
+  const [dbHydrated, setDbHydrated] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
+
+  const basePreset = useMemo(
     () => IOT_TEMPLATES.find((t) => t.id === activeTemplateId) || IOT_TEMPLATES[0],
     [activeTemplateId]
   );
+
+  const activePreset = useMemo(() => {
+    const ov = presetOverrides[basePreset.id];
+    if (!ov) return basePreset;
+    return {
+      ...basePreset,
+      components: ov.components || basePreset.components,
+      wires: ov.wires || basePreset.wires,
+      code: ov.code ?? basePreset.code,
+      defaultInputs: ov.defaultInputs || basePreset.defaultInputs,
+    };
+  }, [basePreset, presetOverrides]);
 
   const resolvePinCoords = (compId, pinId) => {
     const comp = diyComponents.find((c) => c.id === compId);
@@ -265,7 +288,7 @@ export default function IotLearningPage() {
       protocol: 'Custom DIY Wiring',
       estimatedTime: 'Bebas',
       description:
-        'Area latihan bebas untuk merakit rangkaian Arduino sendiri, menarik kabel dengan titik belok bebas seperti Wokwi, menulis kode C++, dan bertanya ke Permata AI.',
+        'Area latihan bebas untuk merakit rangkaian Arduino sendiri, menarik kabel dengan titik belok bebas seperti Wokwi, menulis kode C++, dan menyimpan ke database.',
       learningObjectives: [
         'Melatih penempatan komponen 3D dan koneksi pin I/O secara mandiri',
         'Menulis & menguji logika kode Arduino C++ secara langsung',
@@ -277,7 +300,14 @@ export default function IotLearningPage() {
         {
           version: 1,
           editor: 'permata-diy',
-          parts: diyComponents.map((c) => ({ id: c.id, name: c.name, type: c.type, x: c.x, y: c.y })),
+          parts: diyComponents.map((c) => ({
+            id: c.id,
+            name: c.name,
+            type: c.type,
+            ohms: c.ohms,
+            x: c.x,
+            y: c.y,
+          })),
           connections: syncedWires.map((w) => [w.fromLabel, w.toLabel, w.color]),
         },
         null,
@@ -287,7 +317,6 @@ export default function IotLearningPage() {
     };
   }, [diyMode, activePreset, diyComponents, diyWires, diyCode]);
 
-  const [code, setCode] = useState(activePreset.code);
   const [simState, setSimState] = useState(() => buildInitialSimState(activePreset));
   const [serialLogs, setSerialLogs] = useState([
     `[Boot] ${activePreset.boardName} siap — ${activePreset.title}`,
@@ -307,11 +336,111 @@ export default function IotLearningPage() {
   diyStateRef.current = { diyComponents, diyWires, diyCode };
 
   const buzzerPulseRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const skipNextAutoSaveRef = useRef(true);
 
   const appendLog = (line) => {
     const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
     setSerialLogs((prev) => [...prev.slice(-39), `[${time}] ${line}`]);
   };
+
+  // Load saved IoT projects & overrides from Database on mount
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const rows = await listIotProjects();
+        if (!mounted) return;
+        const nextOverrides = {};
+        for (const row of rows) {
+          if (row.project_key === 'diy-sandbox') {
+            if (Array.isArray(row.components) && row.components.length > 0) {
+              setDiyComponents(row.components);
+            }
+            if (Array.isArray(row.wires)) {
+              setDiyWires(row.wires);
+            }
+            if (typeof row.code === 'string' && row.code.length > 0) {
+              setDiyCode(row.code);
+            }
+          } else {
+            nextOverrides[row.project_key] = {
+              components: row.components,
+              wires: row.wires,
+              code: row.code,
+              defaultInputs: row.default_inputs || {},
+            };
+          }
+        }
+        if (Object.keys(nextOverrides).length > 0) {
+          setPresetOverrides(nextOverrides);
+        }
+        if (rows.length > 0) {
+          setSaveStatus('saved');
+          appendLog(`[DB] Memuat ${rows.length} proyek IoT tersimpan dari database.`);
+        }
+      } catch {
+        // Backend mungkin belum di-restart; fallback silent tanpa memblokir UI
+      } finally {
+        if (mounted) {
+          setDbHydrated(true);
+          setTimeout(() => {
+            skipNextAutoSaveRef.current = false;
+          }, 150);
+        }
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const persistCurrentProjectNow = async () => {
+    setSaveStatus('saving');
+    try {
+      const payload = diyMode
+        ? {
+            project_key: 'diy-sandbox',
+            title: 'Rakit Sendiri (DIY Workbench)',
+            board: 'uno',
+            is_diy: true,
+            components: diyComponents,
+            wires: template.wires,
+            code: diyCode,
+            default_inputs: {},
+          }
+        : {
+            project_key: template.id,
+            title: template.title,
+            board: template.board,
+            is_diy: false,
+            components: template.components,
+            wires: template.wires,
+            code: template.code,
+            default_inputs: template.defaultInputs || {},
+          };
+      await saveIotProject(payload);
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('error');
+    }
+  };
+
+  // Auto-save debounced ke database saat DIY atau Template dimodifikasi user
+  useEffect(() => {
+    if (!dbHydrated || skipNextAutoSaveRef.current) return undefined;
+    if (!diyMode && !presetOverrides[activeTemplateId]) return undefined;
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    setSaveStatus('saving');
+    saveTimerRef.current = setTimeout(() => {
+      persistCurrentProjectNow();
+    }, 800);
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [dbHydrated, diyMode, diyComponents, diyWires, diyCode, activeTemplateId, presetOverrides]);
 
   const triggerBuzzerPulse = (ms = 180) => {
     if (buzzerPulseRef.current) clearTimeout(buzzerPulseRef.current);
@@ -328,9 +457,9 @@ export default function IotLearningPage() {
     setWireWaypoints([]);
     setSelectedWireIndex(null);
     setActiveTemplateId(tpl.id);
-    setCode(tpl.code);
-    setSimState(buildInitialSimState(tpl));
-    setSelectedComponent(tpl.components[0]);
+    const merged = presetOverrides[tpl.id] ? { ...tpl, ...presetOverrides[tpl.id] } : tpl;
+    setSimState(buildInitialSimState(merged));
+    setSelectedComponent(merged.components[0]);
     setSerialLogs([`[Boot] ${tpl.boardName} dimuat — ${tpl.title}`]);
     setContextMenu(null);
     setTemplatesModalOpen(false);
@@ -425,18 +554,92 @@ export default function IotLearningPage() {
     setSelectedComponent(diyComponents[0]);
   };
 
+  // Update komponen pada BOTH Mode Template & Mode DIY (Resistor Ω, Warna LED, dll.) + auto-save ke DB!
+  const updateComponentProp = (compId, updater) => {
+    if (diyMode) {
+      setDiyComponents((prev) => prev.map((c) => (c.id === compId ? updater(c) : c)));
+    } else {
+      const currentComps = activePreset.components.map((c) => (c.id === compId ? updater(c) : c));
+      setPresetOverrides((prev) => ({
+        ...prev,
+        [activePreset.id]: {
+          components: currentComps,
+          wires: activePreset.wires,
+          code: activePreset.code,
+          defaultInputs: activePreset.defaultInputs,
+        },
+      }));
+    }
+    setSelectedComponent((prev) => (prev?.id === compId ? updater(prev) : prev));
+  };
+
   const handleUpdateResistorOhms = (compId, rawOhms) => {
     const clean = String(rawOhms || '').trim();
-    setDiyComponents((prev) =>
-      prev.map((c) => {
-        if (c.id !== compId) return c;
-        const nextName = `Resistor ${clean || '220'}Ω`;
-        return { ...c, ohms: clean, name: nextName };
-      })
-    );
-    setSelectedComponent((prev) =>
-      prev?.id === compId ? { ...prev, ohms: clean, name: `Resistor ${clean || '220'}Ω` } : prev
-    );
+    updateComponentProp(compId, (c) => ({
+      ...c,
+      ohms: clean,
+      name: `Resistor ${clean || '220'}Ω`,
+    }));
+  };
+
+  const handleUpdateLedColor = (compId, nextColor) => {
+    const names = {
+      red: 'LED Merah 5mm',
+      amber: 'LED Kuning 5mm',
+      green: 'LED Hijau 5mm',
+      blue: 'LED Biru 5mm',
+    };
+    updateComponentProp(compId, (c) => ({
+      ...c,
+      color: nextColor,
+      name: names[nextColor] || c.name,
+    }));
+  };
+
+  const handleCodeChange = (nextCode) => {
+    if (diyMode) {
+      setDiyCode(nextCode);
+    } else {
+      setPresetOverrides((prev) => ({
+        ...prev,
+        [activePreset.id]: {
+          components: activePreset.components,
+          wires: activePreset.wires,
+          code: nextCode,
+          defaultInputs: activePreset.defaultInputs,
+        },
+      }));
+    }
+  };
+
+  const handleResetToFactory = async () => {
+    if (diyMode) {
+      setDiyComponents([DEFAULT_DIY_BOARD]);
+      setDiyWires([]);
+      setDiyCode(DEFAULT_DIY_CODE);
+      setSelectedComponent(DEFAULT_DIY_BOARD);
+      setSerialLogs(['[Reset] Papan Rakit Sendiri dikembalikan ke awal.']);
+      try {
+        await deleteIotProject('diy-sandbox');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    setPresetOverrides((prev) => {
+      const copy = { ...prev };
+      delete copy[basePreset.id];
+      return copy;
+    });
+    setSimState(buildInitialSimState(basePreset));
+    setSelectedComponent(basePreset.components[0]);
+    setSerialLogs([`[Reset] ${basePreset.title} dikembalikan ke pengaturan awal.`]);
+    try {
+      await deleteIotProject(basePreset.id);
+    } catch {
+      // ignore
+    }
   };
 
   const handleResetSim = () => {
@@ -589,6 +792,7 @@ export default function IotLearningPage() {
   useEffect(() => {
     return () => {
       if (buzzerPulseRef.current) clearTimeout(buzzerPulseRef.current);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
 
@@ -694,7 +898,7 @@ export default function IotLearningPage() {
     setTutorOpen(true);
     const promptPayload = {
       kind: 'code',
-      snippet: diyMode ? diyCode : code,
+      snippet: template.code,
       lineRange: 'Full Sketch',
       prompt: diyMode
         ? `Tolong buatkan atau perbaiki kode Arduino C++ yang lengkap dan mudah dipahami untuk rangkaian rakitan saya saat ini (komponen & kabel yang terpasang sudah ada di konteks). Jelaskan juga fungsi tiap pinnya.`
@@ -710,30 +914,27 @@ export default function IotLearningPage() {
     [template.diagramJson]
   );
 
-  const displayedCode = diyMode ? diyCode : code;
-  const handleCodeChange = diyMode ? setDiyCode : setCode;
-
-  // Seragam tab builder helper (hapus border-b pada tab aktif agar menyatu rapi dengan konten)
-  const getTabClass = (isActive, surfaceClass = 'bg-white dark:bg-[#1a1b20]') =>
+  // Seamless IDE File Tab: Border-bottom dihapus total pada tab aktif (menggunakan background menyambung penuh ke bawah, tidak terpotong overflow!)
+  const getIdeTabClass = (isActive) =>
     isActive
-      ? `relative z-10 -mb-px px-3 py-1.5 rounded-t text-xs font-semibold flex items-center gap-1.5 shrink-0 ${surfaceClass} text-slate-900 dark:text-white border-x border-t border-slate-200 dark:border-[#32343d] cursor-pointer`
-      : 'px-3 py-1.5 rounded-t text-xs font-medium flex items-center gap-1.5 shrink-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer';
+      ? 'px-3.5 py-2 rounded-t-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 bg-white dark:bg-[#1a1b20] text-slate-900 dark:text-white border-t border-x border-slate-200 dark:border-[#32343d] cursor-pointer'
+      : 'px-3.5 py-2 rounded-t-lg text-xs font-medium flex items-center gap-1.5 shrink-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer';
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#faf8f6] dark:bg-[#1e1e22] text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Header (Light/Dark Responsive + Uniform Tab Mode Switcher) */}
-      <header className="h-11 px-3 sm:px-4 border-b border-slate-200 dark:border-[#32343d] bg-white dark:bg-[#16171c] flex items-center justify-between gap-2 shrink-0">
+      {/* Header */}
+      <header className="h-12 px-3 sm:px-4 border-b border-slate-200 dark:border-[#32343d] bg-white dark:bg-[#16171c] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="sm:hidden w-7 h-7 rounded bg-slate-100 dark:bg-[#272830] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="sm:hidden w-8 h-8 rounded-full bg-slate-100 dark:bg-[#272830] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
             title="Buka Sidebar"
           >
             <PanelLeft className="w-4 h-4" />
           </button>
 
-          <div className="w-7 h-7 rounded bg-[#00878F]/15 dark:bg-[#00878F]/25 border border-[#00878F]/35 text-[#007a82] dark:text-[#5eead4] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-full bg-[#00878F]/15 dark:bg-[#00878F]/25 border border-[#00878F]/35 text-[#007a82] dark:text-[#5eead4] flex items-center justify-center shrink-0">
             <Cpu className="w-4 h-4" />
           </div>
 
@@ -741,36 +942,66 @@ export default function IotLearningPage() {
             <h1 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
               Permata IoT Studio
             </h1>
-            <span className="hidden md:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded bg-[#00878F]/12 dark:bg-[#00878F]/20 text-[#007a82] dark:text-[#5eead4] border border-[#00878F]/30">
+            <span className="hidden md:inline-flex text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#00878F]/12 dark:bg-[#00878F]/20 text-[#007a82] dark:text-[#5eead4] border border-[#00878F]/30">
               {template.boardName}
             </span>
           </div>
         </div>
 
-        {/* Mode Switcher Tabs + Header Actions */}
-        <div className="flex items-center gap-1.5 shrink-0 h-full pt-1.5">
-          <div className="flex items-end gap-0.5 self-end">
+        {/* Mode Kapsul Pills + Save Database + Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Kapsul Mode Switcher (Template / Rakit Sendiri) */}
+          <div className="flex items-center p-0.5 rounded-full border border-slate-200 dark:border-[#343642] bg-slate-100 dark:bg-[#22232b]">
             <button
               type="button"
               onClick={() => setDiyMode(false)}
-              className={getTabClass(!diyMode, 'bg-slate-100 dark:bg-[#23242b]')}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                !diyMode
+                  ? 'bg-[#00878F] text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              <span>Template</span>
+              Template
             </button>
             <button
               type="button"
               onClick={handleEnterDiyMode}
-              className={getTabClass(diyMode, 'bg-slate-100 dark:bg-[#23242b]')}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                diyMode
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              <Wrench className="w-3 h-3 text-amber-500" />
+              <Wrench className="w-3 h-3" />
               <span>Rakit Sendiri</span>
             </button>
           </div>
 
+          {/* Database Sync Status & Manual Save */}
+          <button
+            type="button"
+            onClick={persistCurrentProjectNow}
+            className="hidden sm:flex px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold items-center gap-1 transition-colors cursor-pointer"
+            title="Simpan rangkaian & nilai komponen ke Database"
+          >
+            {saveStatus === 'saved' ? (
+              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+            ) : (
+              <Save className="w-3 h-3" />
+            )}
+            <span>
+              {saveStatus === 'saving'
+                ? 'Menyimpan...'
+                : saveStatus === 'saved'
+                ? 'Tersimpan DB'
+                : 'Simpan DB'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setTemplatesModalOpen(true)}
-            className="mb-1.5 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Proyek ({IOT_TEMPLATES.length})</span>
@@ -779,10 +1010,10 @@ export default function IotLearningPage() {
           <button
             type="button"
             onClick={() => setTutorOpen((v) => !v)}
-            className={`mb-1.5 px-2.5 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
               tutorOpen
                 ? 'bg-[#40000b] text-white border border-rose-400/30'
-                : 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
+                : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -795,12 +1026,12 @@ export default function IotLearningPage() {
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
         {/* LEFT PANE: IDE Editor & Component Documentation Tabs */}
         <div className="lg:w-[45%] flex flex-col min-h-[300px] lg:min-h-0 bg-white dark:bg-[#1a1b20] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-[#32343d] overflow-hidden">
-          {/* Uniform Seamless Tab Strip (Active tab drops border-b) */}
-          <div className="bg-slate-100 dark:bg-[#23242b] border-b border-slate-200 dark:border-[#32343d] px-2 pt-1.5 flex items-end gap-1 overflow-x-auto no-scrollbar shrink-0">
+          {/* Seamless Tabs: Container memakai gradient 1px di bawah; tab aktif tidak punya border-b & bg-white menutupi garis bawahnya secara mulus! */}
+          <div className="bg-slate-100 dark:bg-[#23242b] bg-[linear-gradient(to_top,#e2e8f0_1px,transparent_1px)] dark:bg-[linear-gradient(to_top,#32343d_1px,transparent_1px)] px-2 pt-1.5 flex items-end gap-1 overflow-x-auto no-scrollbar shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('code')}
-              className={getTabClass(activeTab === 'code')}
+              className={getIdeTabClass(activeTab === 'code')}
             >
               <Code2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>sketch.ino</span>
@@ -809,7 +1040,7 @@ export default function IotLearningPage() {
             <button
               type="button"
               onClick={() => setActiveTab('diagram')}
-              className={getTabClass(activeTab === 'diagram')}
+              className={getIdeTabClass(activeTab === 'diagram')}
             >
               <FileJson className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>diagram.json</span>
@@ -818,7 +1049,7 @@ export default function IotLearningPage() {
             <button
               type="button"
               onClick={() => setActiveTab('components')}
-              className={getTabClass(activeTab === 'components')}
+              className={getIdeTabClass(activeTab === 'components')}
             >
               <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Komponen & Fungsi ({template.components.length})</span>
@@ -827,7 +1058,7 @@ export default function IotLearningPage() {
             <button
               type="button"
               onClick={() => setActiveTab('guide')}
-              className={getTabClass(activeTab === 'guide')}
+              className={getIdeTabClass(activeTab === 'guide')}
             >
               <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
               <span>Materi</span>
@@ -840,7 +1071,7 @@ export default function IotLearningPage() {
               <div className="h-full p-2">
                 <IotCodePanel
                   key={diyMode ? 'diy-code' : activePreset.id}
-                  code={displayedCode}
+                  code={template.code}
                   onChangeCode={handleCodeChange}
                   onCodeContextMenu={openCodeMenu}
                   onAskAiCode={handleAskAiForDiyCode}
@@ -882,7 +1113,7 @@ export default function IotLearningPage() {
                   <span className="text-slate-700 dark:text-slate-300">
                     Daftar komponen pada <strong className="text-slate-900 dark:text-white">{template.title}</strong>
                   </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
                     Klik kanan → AI
                   </span>
                 </div>
@@ -924,7 +1155,7 @@ export default function IotLearningPage() {
                               prompt: `Jelaskan apa nama komponen "${comp.name}", pinout, dan fungsinya pada proyek ${template.title}.`,
                             });
                           }}
-                          className="text-[10px] px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold cursor-pointer shrink-0"
+                          className="text-[10px] px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold cursor-pointer shrink-0"
                         >
                           Tanya AI
                         </button>
@@ -982,17 +1213,17 @@ export default function IotLearningPage() {
           </div>
         </div>
 
-        {/* RIGHT PANE: Simulation Canvas + DIY Palette + Controls + Serial Monitor */}
+        {/* RIGHT PANE: Simulation Canvas + Kapsul Template Bar + Controls + Serial Monitor */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#edf0f4] dark:bg-[#242424] overflow-hidden">
-          {/* Uniform Seamless Simulation Tab Bar */}
-          <div className="bg-slate-100 dark:bg-[#23242b] border-b border-slate-200 dark:border-[#32343d] px-2 pt-1.5 flex items-end justify-between gap-2 shrink-0">
-            <div className={getTabClass(true, 'bg-[#edf0f4] dark:bg-[#242424]')}>
-              <span className="w-2 h-2 rounded-sm bg-emerald-500 inline-block" />
-              <span>{diyMode ? 'Simulation (DIY Rakit Sendiri)' : 'Simulation'}</span>
+          {/* Capsule Bar: Simulation + Potensiometer, Arcade, LED Blink, dst. */}
+          <div className="bg-slate-100 dark:bg-[#23242b] border-b border-slate-200 dark:border-[#32343d] px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
+            <div className="px-3 py-1 rounded-full bg-white dark:bg-[#1a1b20] border border-slate-200 dark:border-[#32343d] text-slate-900 dark:text-white text-[11px] font-semibold flex items-center gap-1.5 shrink-0 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+              <span>{diyMode ? 'Simulation (DIY)' : 'Simulation'}</span>
             </div>
 
             {!diyMode ? (
-              <div className="flex items-end gap-1 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {IOT_TEMPLATES.map((tpl) => {
                   const active = tpl.id === activePreset.id;
                   return (
@@ -1000,15 +1231,19 @@ export default function IotLearningPage() {
                       key={tpl.id}
                       type="button"
                       onClick={() => handleSelectTemplate(tpl)}
-                      className={getTabClass(active, 'bg-[#edf0f4] dark:bg-[#242424]')}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+                        active
+                          ? 'bg-[#00878F] text-white border-[#007a82] shadow-2xs'
+                          : 'bg-white dark:bg-[#1a1b20] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#32343d] hover:border-[#00878F]/50'
+                      }`}
                     >
-                      <span className="whitespace-nowrap text-[11px]">{tpl.title}</span>
+                      {tpl.title}
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 pb-1.5">
+              <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-slate-600 dark:text-slate-400 hidden sm:inline">Kabel:</span>
                 {WIRE_COLORS.map((wc) => (
                   <button
@@ -1016,7 +1251,7 @@ export default function IotLearningPage() {
                     type="button"
                     onClick={() => setWireColor(wc.hex)}
                     style={{ backgroundColor: wc.hex }}
-                    className={`w-4 h-4 rounded border cursor-pointer ${
+                    className={`w-4 h-4 rounded-full border cursor-pointer ${
                       wireColor === wc.hex
                         ? 'ring-2 ring-slate-900 dark:ring-white border-white'
                         : 'border-black/25 dark:border-white/30'
@@ -1034,7 +1269,7 @@ export default function IotLearningPage() {
                     setSelectedWireIndex(null);
                     appendLog('[DIY] Papan dibersihkan.');
                   }}
-                  className="ml-1 px-2 py-0.5 rounded bg-red-600/15 dark:bg-red-600/20 hover:bg-red-600/25 text-red-700 dark:text-red-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                  className="ml-1 px-2.5 py-1 rounded-full bg-red-600/15 dark:bg-red-600/20 hover:bg-red-600/25 text-red-700 dark:text-red-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
                   title="Bersihkan seluruh komponen & kabel rakitan"
                 >
                   <Trash2 className="w-3 h-3" />
@@ -1055,7 +1290,7 @@ export default function IotLearningPage() {
                   key={`${item.type}-${i}`}
                   type="button"
                   onClick={() => handleAddDiyComponent(item)}
-                  className="px-2 py-1 rounded bg-slate-100 dark:bg-[#272932] hover:bg-slate-200 dark:hover:bg-[#353845] border border-slate-300 dark:border-[#383a46] text-[11px] text-slate-800 dark:text-slate-200 whitespace-nowrap transition-colors cursor-pointer shrink-0"
+                  className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#272932] hover:bg-slate-200 dark:hover:bg-[#353845] border border-slate-300 dark:border-[#383a46] text-[11px] text-slate-800 dark:text-slate-200 whitespace-nowrap transition-colors cursor-pointer shrink-0"
                 >
                   + {item.name}
                 </button>
@@ -1098,83 +1333,121 @@ export default function IotLearningPage() {
             />
           </div>
 
-          {/* Bottom Strip: Interactive Controls + Serial Monitor (Light/Dark Responsive) */}
+          {/* Bottom Strip: Kontrol & Properti Komponen + Serial Monitor */}
           <div className="shrink-0 bg-white dark:bg-[#1a1b20] border-t border-slate-200 dark:border-[#32343d] grid grid-cols-1 xl:grid-cols-12">
-            {/* Interactive Controls */}
-            <div className="xl:col-span-5 p-2.5 border-b xl:border-b-0 xl:border-r border-slate-200 dark:border-[#32343d] space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
-                  <Sliders className="w-3.5 h-3.5 text-amber-500" />
-                  Kontrol Interaktif & Input
+            {/* Kontrol Interaktif & Properti Komponen Dipilih (Berlaku untuk SEMUA mode & komponen!) */}
+            <div className="xl:col-span-5 p-2.5 border-b xl:border-b-0 xl:border-r border-slate-200 dark:border-[#32343d] space-y-2 max-h-[165px] overflow-y-auto custom-scrollbar">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold flex items-center gap-1.5 text-slate-900 dark:text-slate-100 truncate">
+                  <Sliders className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">
+                    Kontrol & Properti{selectedComponent ? ` (${selectedComponent.name})` : ''}
+                  </span>
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
-                  {simState.running ? 'LIVE' : 'JEDA'}
-                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  {(diyMode || presetOverrides[basePreset.id]) && (
+                    <button
+                      type="button"
+                      onClick={handleResetToFactory}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-[#2a2c36] hover:bg-slate-300 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer"
+                      title="Kembalikan ke setelan pabrik / default"
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      <span>Default</span>
+                    </button>
+                  )}
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    {simState.running ? 'LIVE' : 'JEDA'}
+                  </span>
+                </div>
               </div>
 
-              {diyMode && (
-                <div className="space-y-1.5 text-xs">
-                  {selectedComponent?.type === 'resistor' ? (
-                    <div className="p-2 rounded bg-slate-100 dark:bg-[#23242c] border border-slate-200 dark:border-[#343642] space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-800 dark:text-slate-100">
-                          Ubah Resistansi (Ω):
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="text"
-                            value={selectedComponent.ohms ?? '220'}
-                            onChange={(e) => handleUpdateResistorOhms(selectedComponent.id, e.target.value)}
-                            className="w-20 px-2 py-0.5 rounded bg-white dark:bg-[#14151a] border border-slate-300 dark:border-[#3c3e48] font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
-                            placeholder="220"
-                          />
-                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Ω</span>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {['100', '210', '220', '330', '470', '1k', '10k'].map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => handleUpdateResistorOhms(selectedComponent.id, preset)}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer border ${
-                              String(selectedComponent.ohms ?? '220') === preset
-                                ? 'bg-amber-600 text-white border-amber-500'
-                                : 'bg-white dark:bg-[#1b1c22] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#383a44]'
-                            }`}
-                          >
-                            {preset}Ω
-                          </button>
-                        ))}
-                      </div>
+              {/* Editor Properti Komponen Universal (Bekerja di Template maupun DIY!) */}
+              {selectedComponent?.type === 'resistor' && (
+                <div className="p-2 rounded bg-slate-100 dark:bg-[#23242c] border border-slate-200 dark:border-[#343642] space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      Ukuran Resistor (Ω):
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        value={selectedComponent.ohms ?? (selectedComponent.name?.includes('10k') ? '10k' : '220')}
+                        onChange={(e) => handleUpdateResistorOhms(selectedComponent.id, e.target.value)}
+                        className="w-20 px-2 py-0.5 rounded bg-white dark:bg-[#14151a] border border-slate-300 dark:border-[#3c3e48] font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+                        placeholder="100"
+                      />
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Ω</span>
                     </div>
-                  ) : (
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      Komponen: <strong>{diyComponents.length}</strong> • Kabel: <strong>{diyWires.length}</strong>
-                    </p>
-                  )}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleToggleButton}
-                      className="flex-1 py-1.5 px-2.5 rounded bg-slate-200 dark:bg-[#292b36] hover:bg-slate-300 dark:hover:bg-[#363948] text-slate-900 dark:text-slate-100 font-semibold cursor-pointer"
-                    >
-                      Simulasi Tombol / PIR ({simState.buttonPressed ? 'AKTIF' : 'STANDBY'})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleAskAiForDiyCode}
-                      className="py-1.5 px-2.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Tanya AI</span>
-                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {['100', '210', '220', '330', '470', '1k', '10k'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => handleUpdateResistorOhms(selectedComponent.id, preset)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono cursor-pointer border ${
+                          String(selectedComponent.ohms ?? '220') === preset
+                            ? 'bg-amber-600 text-white border-amber-500'
+                            : 'bg-white dark:bg-[#1b1c22] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#383a44]'
+                        }`}
+                      >
+                        {preset}Ω
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
 
+              {selectedComponent?.type === 'led' && (
+                <div className="p-2 rounded bg-slate-100 dark:bg-[#23242c] border border-slate-200 dark:border-[#343642] flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">Warna LED:</span>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { id: 'red', label: 'Merah' },
+                      { id: 'amber', label: 'Kuning' },
+                      { id: 'green', label: 'Hijau' },
+                      { id: 'blue', label: 'Biru' },
+                    ].map((col) => (
+                      <button
+                        key={col.id}
+                        type="button"
+                        onClick={() => handleUpdateLedColor(selectedComponent.id, col.id)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer border ${
+                          (selectedComponent.color || 'red') === col.id
+                            ? 'bg-amber-600 text-white border-amber-500'
+                            : 'bg-white dark:bg-[#1b1c22] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#383a44]'
+                        }`}
+                      >
+                        {col.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {diyMode && (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={handleToggleButton}
+                    className="flex-1 py-1.5 px-2.5 rounded-full bg-slate-200 dark:bg-[#292b36] hover:bg-slate-300 dark:hover:bg-[#363948] text-slate-900 dark:text-slate-100 font-semibold cursor-pointer"
+                  >
+                    Simulasi Tombol / PIR ({simState.buttonPressed ? 'AKTIF' : 'STANDBY'})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAskAiForDiyCode}
+                    className="py-1.5 px-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Tanya AI</span>
+                  </button>
+                </div>
+              )}
+
               {!diyMode && template.id === 'potentiometer-analog' && (
-                <div className="space-y-1.5 text-xs">
+                <div className="space-y-1 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-700 dark:text-slate-300">Putaran Potensiometer (Pin A0):</span>
                     <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
@@ -1204,21 +1477,21 @@ export default function IotLearningPage() {
                     <button
                       type="button"
                       onClick={() => handleRotateEncoder(-1)}
-                      className="flex-1 py-1.5 px-2 rounded bg-slate-200 dark:bg-[#272932] hover:bg-slate-300 dark:hover:bg-[#353846] text-slate-900 dark:text-slate-100 font-semibold cursor-pointer"
+                      className="flex-1 py-1 px-2 rounded-full bg-slate-200 dark:bg-[#272932] hover:bg-slate-300 dark:hover:bg-[#353846] text-slate-900 dark:text-slate-100 font-semibold cursor-pointer"
                     >
                       ↺ Putar Kiri (-1)
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRotateEncoder(1)}
-                      className="flex-1 py-1.5 px-2 rounded bg-slate-200 dark:bg-[#272932] hover:bg-slate-300 dark:hover:bg-[#353846] text-slate-900 dark:text-slate-100 font-semibold cursor-pointer"
+                      className="flex-1 py-1 px-2 rounded-full bg-slate-200 dark:bg-[#272932] hover:bg-slate-300 dark:hover:bg-[#353846] text-slate-900 dark:text-slate-100 font-semibold cursor-pointer"
                     >
                       ↻ Putar Kanan (+1)
                     </button>
                     <button
                       type="button"
                       onClick={handleToggleButton}
-                      className="py-1.5 px-2.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1 cursor-pointer"
+                      className="py-1 px-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                       <span>SW</span>
@@ -1229,36 +1502,38 @@ export default function IotLearningPage() {
 
               {!diyMode && template.id === 'led-button-control' && (
                 <div className="space-y-1.5 text-xs">
-                  <label className="flex items-center justify-between cursor-pointer text-slate-700 dark:text-slate-200">
-                    <span>Auto Blink (Pin D13)</span>
-                    <input
-                      type="checkbox"
-                      checked={simState.autoBlink}
-                      onChange={(e) =>
-                        setSimState((p) => ({ ...p, autoBlink: e.target.checked }))
-                      }
-                      className="accent-amber-500"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleToggleButton}
-                    className="w-full py-1.5 px-3 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
-                  >
-                    Tekan Push Button (D2)
-                  </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={simState.autoBlink}
+                        onChange={(e) =>
+                          setSimState((p) => ({ ...p, autoBlink: e.target.checked }))
+                        }
+                        className="accent-amber-500"
+                      />
+                      <span>Auto Blink (Pin D13)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleToggleButton}
+                      className="px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
+                    >
+                      Push Button (D2)
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Tips: Klik <strong>Resistor 220Ω</strong> atau <strong>LED Merah</strong> di canvas untuk mengubah nilai Ohm / warna LED.
+                  </p>
                 </div>
               )}
 
               {!diyMode && template.id === 'transistor-driver' && (
-                <div className="space-y-1.5 text-xs">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Klik tombol D2 untuk mengirim arus ke kaki Basis (B) Transistor 2N2222.
-                  </p>
+                <div className="space-y-1 text-xs">
                   <button
                     type="button"
                     onClick={handleToggleButton}
-                    className="w-full py-1.5 px-3 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+                    className="w-full py-1.5 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
                     {simState.buttonPressed ? 'Matikan Transistor (D9 LOW)' : 'Aktifkan Transistor 2N2222 (D9 HIGH)'}
                   </button>
@@ -1266,17 +1541,14 @@ export default function IotLearningPage() {
               )}
 
               {!diyMode && template.id === 'traffic-light' && (
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between px-2.5 py-1 rounded bg-slate-100 dark:bg-[#23242c]">
-                    <span className="text-slate-700 dark:text-slate-300">Fase Aktif:</span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {simState.trafficPhase} ({simState.trafficCountdown}s)
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    Fase: <strong>{simState.trafficPhase} ({simState.trafficCountdown}s)</strong>
+                  </span>
                   <button
                     type="button"
                     onClick={handleToggleButton}
-                    className="w-full py-1.5 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer"
+                    className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer"
                   >
                     Minta Penyeberangan (D2)
                   </button>
@@ -1352,7 +1624,7 @@ export default function IotLearningPage() {
                             return { ...p, relayOn: next };
                           });
                         }}
-                        className={`px-2.5 py-1.5 rounded font-semibold flex items-center gap-1 cursor-pointer shrink-0 ${
+                        className={`px-3 py-1 rounded-full font-semibold flex items-center gap-1 cursor-pointer shrink-0 ${
                           simState.relayOn
                             ? 'bg-emerald-600 text-white'
                             : 'bg-slate-200 dark:bg-[#2c2c34] text-slate-800 dark:text-slate-200'
@@ -1401,7 +1673,7 @@ export default function IotLearningPage() {
                   Bersihkan
                 </button>
               </div>
-              <div className="overflow-y-auto font-mono text-[11px] text-emerald-700 dark:text-emerald-400 space-y-0.5 h-[80px] custom-scrollbar">
+              <div className="overflow-y-auto font-mono text-[11px] text-emerald-700 dark:text-emerald-400 space-y-0.5 h-[92px] custom-scrollbar">
                 {serialLogs.map((log, idx) => (
                   <div key={idx} className="break-all">
                     {log}
@@ -1417,7 +1689,7 @@ export default function IotLearningPage() {
           isOpen={tutorOpen}
           onClose={() => setTutorOpen(false)}
           template={template}
-          currentCode={displayedCode}
+          currentCode={template.code}
           contextItem={tutorContext}
           pendingPrompt={pendingPrompt}
           onPendingPromptHandled={() => setPendingPrompt(null)}
@@ -1444,7 +1716,7 @@ export default function IotLearningPage() {
               <button
                 type="button"
                 onClick={() => setTemplatesModalOpen(false)}
-                className="w-7 h-7 rounded hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                className="w-7 h-7 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1465,12 +1737,12 @@ export default function IotLearningPage() {
                     <Wrench className="w-3.5 h-3.5" />
                     <span>Rakit Sendiri (DIY Workbench Sandbox)</span>
                   </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold">
                     Latihan Bebas
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                  Tambahkan komponen 3D sendiri (LED, RGB LED, Resistor 220Ω/10kΩ, Transistor, PIR, MQ-2, Buzzer, Servo, OLED, dll), tarik kabel bebas belok antar pin, dan minta AI bantu kodenya!
+                  Tambahkan komponen 3D sendiri (LED, RGB LED, Resistor 220Ω/10kΩ, Transistor, PIR, MQ-2, Buzzer, Servo, OLED, dll), tarik kabel bebas belok antar pin, dan simpan ke database!
                 </p>
               </button>
 
@@ -1490,10 +1762,10 @@ export default function IotLearningPage() {
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">{tpl.title}</span>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-semibold">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-semibold">
                           {tpl.board === 'esp32' ? 'ESP32' : 'Arduino Uno R3'}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
                           {tpl.level}
                         </span>
                       </div>
@@ -1503,7 +1775,7 @@ export default function IotLearningPage() {
                       {tpl.components.map((c) => (
                         <span
                           key={c.id}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#18191f] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#32343e]"
+                          className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-[#18191f] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#32343e]"
                         >
                           {c.name}
                         </span>
