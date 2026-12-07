@@ -83,6 +83,7 @@ function buildInitialSimState(template) {
     leds: {},
     buttonPressed: !!defaults.buttonPressed,
     encoderValue: defaults.encoderValue ?? 12,
+    potentiometerValue: defaults.potentiometerValue ?? 512,
     autoBlink: defaults.autoBlink ?? true,
     distanceCm: defaults.distanceCm ?? 65,
     servoAngle: 0,
@@ -465,7 +466,9 @@ export default function IotLearningPage() {
         return;
       }
 
-      if (template.id === 'led-button-control') {
+      if (template.id === 'potentiometer-analog') {
+        appendLog(`Nilai analog: ${Math.round(s.potentiometerValue ?? 512)}`);
+      } else if (template.id === 'led-button-control') {
         if (s.autoBlink) {
           blinkFlag = !blinkFlag;
           setSimState((prev) => ({
@@ -639,6 +642,11 @@ export default function IotLearningPage() {
       };
     });
     triggerBuzzerPulse(130);
+  };
+
+  const handleChangePotentiometer = (nextVal) => {
+    const clamped = Math.max(0, Math.min(1023, Math.round(nextVal)));
+    setSimState((prev) => ({ ...prev, potentiometerValue: clamped }));
   };
 
   const openComponentMenu = (e, comp) => {
@@ -1067,6 +1075,7 @@ export default function IotLearningPage() {
               onComponentContextMenu={openComponentMenu}
               onToggleButton={handleToggleButton}
               onRotateEncoder={handleRotateEncoder}
+              onChangePotentiometer={handleChangePotentiometer}
               onToggleRun={() => setSimState((p) => ({ ...p, running: !p.running }))}
               onOpenTemplatesModal={() => setTemplatesModalOpen(true)}
               onReset={handleResetSim}
@@ -1079,6 +1088,7 @@ export default function IotLearningPage() {
               pendingPin={pendingPin}
               onPinClick={handlePinClick}
               onMoveComponent={handleMoveDiyComponent}
+              onAddComponent={handleAddDiyComponent}
               selectedWireIndex={selectedWireIndex}
               onSelectWire={(idx) => setSelectedWireIndex(idx)}
               onDeleteWire={handleDeleteDiyWire}
@@ -1122,6 +1132,25 @@ export default function IotLearningPage() {
                       <span>Tanya AI</span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {!diyMode && template.id === 'potentiometer-analog' && (
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-300">Putaran Potensiometer (Pin A0):</span>
+                    <span className="font-mono font-bold text-emerald-400">
+                      {simState.potentiometerValue} / 1023 ({((simState.potentiometerValue / 1023) * 5).toFixed(2)}V)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1023"
+                    value={simState.potentiometerValue}
+                    onChange={(e) => handleChangePotentiometer(Number(e.target.value))}
+                    className="w-full accent-emerald-500"
+                  />
                 </div>
               )}
 

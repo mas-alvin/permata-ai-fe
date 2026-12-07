@@ -54,6 +54,7 @@ export const ESP32_PIN_ANCHORS = [
 
 export const DIY_COMPONENT_CATALOG = [
   {
+    category: 'Basic',
     type: 'led',
     color: 'red',
     name: 'LED Merah 5mm',
@@ -67,6 +68,7 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
+    category: 'Basic',
     type: 'led',
     color: 'amber',
     name: 'LED Kuning 5mm',
@@ -80,6 +82,7 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
+    category: 'Basic',
     type: 'led',
     color: 'green',
     name: 'LED Hijau 5mm',
@@ -93,6 +96,20 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
+    category: 'Basic',
+    type: 'button',
+    name: 'Pushbutton',
+    partNumber: 'SW-PUSH-6x6mm',
+    role: 'Input Saklar Tekan Digital',
+    specs: 'Normally Open (NO), kompatibel INPUT_PULLUP.',
+    functionSummary: 'Mengirim sinyal LOW/HIGH ke pin digital saat tombol ditekan.',
+    pinAnchors: [
+      { id: 'P1', label: 'Pin 1', dx: 0, dy: 24 },
+      { id: 'P2', label: 'Pin 2', dx: 58, dy: 24 },
+    ],
+  },
+  {
+    category: 'Basic',
     type: 'resistor',
     name: 'Resistor 220Ω',
     partNumber: 'Carbon Film 220Ω 1/4W',
@@ -105,6 +122,21 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
+    category: 'Basic',
+    type: 'potentiometer',
+    name: 'Potentiometer',
+    partNumber: 'B10K Rotary Module',
+    role: 'Input Pembagi Tegangan Analog (0–1023)',
+    specs: 'Resistansi variabel 10kΩ (Pin: GND, SIG, VCC).',
+    functionSummary: 'Mengubah posisi putaran kenop menjadi tegangan analog 0–5V untuk dibaca oleh analogRead().',
+    pinAnchors: [
+      { id: 'GND', label: 'GND', dx: 28, dy: 72 },
+      { id: 'SIG', label: 'SIG', dx: 37, dy: 72 },
+      { id: 'VCC', label: 'VCC', dx: 46, dy: 72 },
+    ],
+  },
+  {
+    category: 'Basic',
     type: 'transistor',
     name: 'Transistor NPN 2N2222',
     partNumber: '2N2222A TO-92',
@@ -118,18 +150,7 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
-    type: 'button',
-    name: 'Tactile Push Button',
-    partNumber: 'SW-PUSH-6x6mm',
-    role: 'Input Saklar Tekan Digital',
-    specs: 'Normally Open (NO), kompatibel INPUT_PULLUP.',
-    functionSummary: 'Mengirim sinyal LOW/HIGH ke pin digital saat tombol ditekan.',
-    pinAnchors: [
-      { id: 'P1', label: 'Pin 1', dx: 0, dy: 24 },
-      { id: 'P2', label: 'Pin 2', dx: 58, dy: 24 },
-    ],
-  },
-  {
+    category: 'Basic',
     type: 'buzzer',
     name: 'Piezo Buzzer 5V',
     partNumber: 'Piezo Speaker 5V',
@@ -142,19 +163,22 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
-    type: 'servo',
-    name: 'Micro Servo SG90',
-    partNumber: 'TowerPro SG90',
-    role: 'Aktuator Sudut 0°–180°',
-    specs: 'PWM 50Hz (Library <Servo.h>).',
-    functionSummary: 'Memutar tuas servo secara presisi sesuai perintah sudut.',
+    category: 'Display',
+    type: 'oled',
+    name: 'SSD1306 OLED display',
+    partNumber: 'SSD1306 I2C 0.96"',
+    role: 'Layar Grafis I2C',
+    specs: 'I2C 0x3C (SDA & SCL).',
+    functionSummary: 'Menampilkan teks, grafik, dan animasi piksel monokrom.',
     pinAnchors: [
-      { id: 'SIG', label: 'Signal', dx: 4, dy: 26 },
-      { id: 'VCC', label: '5V', dx: 4, dy: 36 },
-      { id: 'GND', label: 'GND', dx: 4, dy: 46 },
+      { id: 'GND', label: 'GND', dx: 26, dy: 9 },
+      { id: 'VCC', label: 'VCC', dx: 40, dy: 9 },
+      { id: 'SCL', label: 'SCL', dx: 54, dy: 9 },
+      { id: 'SDA', label: 'SDA', dx: 68, dy: 9 },
     ],
   },
   {
+    category: 'Display',
     type: 'tm1637',
     name: '4-Digit 7-Segment TM1637',
     partNumber: 'TM1637 Red 0.36"',
@@ -169,20 +193,34 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
-    type: 'oled',
-    name: 'OLED SSD1306 (128×64)',
-    partNumber: 'SSD1306 I2C 0.96"',
-    role: 'Layar Grafis I2C',
-    specs: 'I2C 0x3C (SDA & SCL).',
-    functionSummary: 'Menampilkan teks, grafik, dan animasi piksel monokrom.',
+    category: 'Display',
+    type: 'lcd1602',
+    name: 'LCD 16x2 (I2C)',
+    partNumber: 'HD44780 + PCF8574',
+    role: 'Layar Teks 16×2 Karakter',
+    specs: 'Alamat I2C 0x27.',
+    functionSummary: 'Menampilkan teks status sensor hingga 2 baris 16 kolom.',
     pinAnchors: [
-      { id: 'GND', label: 'GND', dx: 26, dy: 9 },
-      { id: 'VCC', label: 'VCC', dx: 40, dy: 9 },
-      { id: 'SCL', label: 'SCL', dx: 54, dy: 9 },
-      { id: 'SDA', label: 'SDA', dx: 68, dy: 9 },
+      { id: 'SDA', label: 'SDA', dx: 20, dy: 72 },
+      { id: 'SCL', label: 'SCL', dx: 35, dy: 72 },
     ],
   },
   {
+    category: 'Sensors & Actuators',
+    type: 'servo',
+    name: 'Micro Servo SG90',
+    partNumber: 'TowerPro SG90',
+    role: 'Aktuator Sudut 0°–180°',
+    specs: 'PWM 50Hz (Library <Servo.h>).',
+    functionSummary: 'Memutar tuas servo secara presisi sesuai perintah sudut.',
+    pinAnchors: [
+      { id: 'SIG', label: 'Signal', dx: 4, dy: 26 },
+      { id: 'VCC', label: '5V', dx: 4, dy: 36 },
+      { id: 'GND', label: 'GND', dx: 4, dy: 46 },
+    ],
+  },
+  {
+    category: 'Sensors & Actuators',
     type: 'ultrasonic',
     name: 'Ultrasonik HC-SR04',
     partNumber: 'HC-SR04',
@@ -197,6 +235,33 @@ export const DIY_COMPONENT_CATALOG = [
     ],
   },
   {
+    category: 'Sensors & Actuators',
+    type: 'dht22',
+    name: 'Sensor Suhu DHT22',
+    partNumber: 'AM2302 / DHT22',
+    role: 'Sensor Suhu & Kelembaban',
+    specs: 'Single-wire digital sensor.',
+    functionSummary: 'Membaca suhu ruangan dan kelembaban relatif secara presisi.',
+    pinAnchors: [
+      { id: 'VCC', label: 'VCC', dx: 18, dy: 74 },
+      { id: 'DATA', label: 'DATA', dx: 30, dy: 74 },
+      { id: 'GND', label: 'GND', dx: 48, dy: 74 },
+    ],
+  },
+  {
+    category: 'Sensors & Actuators',
+    type: 'ldr',
+    name: 'Sensor Cahaya LDR',
+    partNumber: 'GL5528 Photoresistor',
+    role: 'Sensor Intensitas Cahaya',
+    specs: 'Output analog A0–A5.',
+    functionSummary: 'Mengubah intensitas cahaya menjadi perubahan nilai tegangan analog.',
+    pinAnchors: [
+      { id: 'OUT', label: 'OUT', dx: 28, dy: 54 },
+    ],
+  },
+  {
+    category: 'Sensors & Actuators',
     type: 'relay',
     name: 'Modul Relay 5V + Kipas',
     partNumber: 'SRD-05VDC-SL-C',
@@ -212,6 +277,88 @@ export const DIY_COMPONENT_CATALOG = [
 ];
 
 export const IOT_TEMPLATES = [
+  {
+    id: 'potentiometer-analog',
+    title: 'Potensiometer Analog (A0 + Serial)',
+    subtitle: 'Arduino Uno R3 + Modul Potensiometer 3D & Pembacaan ADC 0–1023',
+    level: 'Pemula',
+    board: 'uno',
+    boardName: 'Arduino Uno R3 (ATmega328P)',
+    protocol: 'Analog ADC 10-bit (0–1023)',
+    estimatedTime: '10 Menit',
+    description:
+      'Latihan dasar membaca nilai tegangan analog variabel dari Potensiometer menggunakan pin A0 Arduino Uno dan menampilkannya secara real-time di Serial Monitor.',
+    learningObjectives: [
+      'Memahami pembagi tegangan variabel pada modul Potensiometer (VCC, SIG, GND)',
+      'Membaca sinyal analog 0–5V menjadi angka digital 0–1023 lewat fungsi analogRead(A0)',
+    ],
+    defaultInputs: { potentiometerValue: 512 },
+    components: [
+      {
+        id: 'board-uno',
+        type: 'board',
+        name: 'Arduino Uno R3',
+        partNumber: 'ATmega328P (5V / 16MHz)',
+        role: 'Pembaca Analog Input (ADC)',
+        x: 245,
+        y: 80,
+        pins: [
+          { pin: 'A0', target: 'Pin SIG Potensiometer' },
+          { pin: '5V & GND', target: 'VCC & GND Potensiometer' },
+        ],
+        specs: 'ADC internal 10-bit (resolusi 0–1023), 5V referensi.',
+        functionSummary: 'Mengubah tegangan analog dari potensiometer di pin A0 menjadi angka 0–1023 dan mengirimkannya ke Serial Monitor.',
+      },
+      {
+        id: 'pot-main',
+        type: 'potentiometer',
+        name: 'Potensiometer Modul 10kΩ',
+        partNumber: 'B10K Rotary Potentiometer',
+        role: 'Sensor Putar Pembagi Tegangan Analog',
+        x: 280,
+        y: 282,
+        pins: [
+          { pin: 'GND', target: 'Pin GND Arduino' },
+          { pin: 'SIG', target: 'Pin A0 Arduino' },
+          { pin: 'VCC', target: 'Pin 5V Arduino' },
+        ],
+        specs: 'Putaran 270°, tegangan output 0V–5V.',
+        functionSummary: 'Mengatur besar tegangan output SIG ketika kenop metalik diputar.',
+      },
+    ],
+    wires: [
+      { points: '369,243 369,256 260,256 260,368 326,368 326,354', color: '#ef4444', label: '5V → POT VCC' },
+      { points: '377,243 377,264 308,264 308,354', color: '#111827', label: 'GND → POT GND' },
+      { points: '413,243 413,272 346,272 346,360 317,360 317,354', color: '#22c55e', label: 'A0 → POT SIG' },
+    ],
+    diagramJson: `{
+  "version": 1,
+  "editor": "permata-wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 80, "left": 245 },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": 282, "left": 280 }
+  ],
+  "connections": [
+    [ "pot1:VCC", "uno:5V", "red" ],
+    [ "pot1:GND", "uno:GND.2", "black" ],
+    [ "pot1:SIG", "uno:A0", "green" ]
+  ]
+}`,
+    code: `const int POT = A0;
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  int nilai = analogRead(POT);
+
+  Serial.print("Nilai analog: ");
+  Serial.println(nilai);
+
+  delay(500);
+}`,
+  },
   {
     id: 'wokwi-arcade-dino',
     title: 'Arcade Counter & OLED SSD1306',
